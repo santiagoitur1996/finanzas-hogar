@@ -37,6 +37,21 @@ checks(check_name, ok, detail) as (
   from public_tables t left join pg_policies p on p.schemaname = 'public' and p.tablename = t.name
   group by t.name
   union all
+  -- 3b. La Data API puede leer cada tabla con sesión (sin GRANT, RLS ni siquiera se evalúa: 403)
+  select 'permiso authenticated: ' || t.name, has_table_privilege('authenticated', 'public.' || quote_ident(t.name), 'select'),
+         case when has_table_privilege('authenticated', 'public.' || quote_ident(t.name), 'select') then 'select' else 'SIN SELECT' end
+  from public_tables t
+  union all
+  -- 3c. Sin sesión no se lee ninguna tabla
+  select 'sin acceso anon: ' || t.name, not has_table_privilege('anon', 'public.' || quote_ident(t.name), 'select'),
+         case when has_table_privilege('anon', 'public.' || quote_ident(t.name), 'select') then 'ANON PUEDE LEER' else 'cerrado' end
+  from public_tables t
+  union all
+  -- 3d. Ninguna función ejecutable sin sesión
+  select 'función sin anon: ' || p.proname, not has_function_privilege('anon', p.oid, 'execute'),
+         case when has_function_privilege('anon', p.oid, 'execute') then 'ANON PUEDE EJECUTAR' else 'cerrado' end
+  from pg_proc p where p.pronamespace = 'public'::regnamespace
+  union all
   -- 4. Funciones esperadas
   select 'función: ' || e.name, count(p.oid) > 0, coalesce(nullif(count(p.oid), 0)::text, 'FALTA')
   from expected_functions e
@@ -55,7 +70,7 @@ checks(check_name, ok, detail) as (
          'households → seed_default_categories'
   union all
   -- 7. Historial de migraciones aplicado
-  select 'migraciones aplicadas', count(*) >= 5, string_agg(version, ', ' order by version)
+  select 'migraciones aplicadas', count(*) >= 7, string_agg(version, ', ' order by version)
   from supabase_migrations.schema_migrations
   union all
   -- 8. Sin datos personales sembrados: la base recién creada no debe tener hogares
