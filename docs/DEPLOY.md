@@ -13,6 +13,10 @@ Tiempo estimado: 30–45 minutos. Costo: planes gratuitos de Supabase y Vercel (
    npx supabase db push          # aplica todas las migraciones de supabase/migrations
    ```
    `db push` solo crea estructura y catálogos; no hay datos personales en las migraciones.
+   Antes, `npx supabase db push --dry-run` lista las migraciones pendientes sin aplicar nada.
+   Después, verifica con el script de solo lectura `supabase/verify.sql` (SQL Editor → pegar → Run):
+   todas las filas deben decir `ok = true` y la fila `TOTAL` debe indicar `0 fallas`.
+   Las categorías por defecto se siembran al crear cada hogar, así que antes del primer registro la tabla está vacía.
 3. **Authentication → URL Configuration**
    - *Site URL*: `https://<tu-dominio>` (p. ej. `https://brujula.vercel.app`).
    - *Redirect URLs*: `https://<tu-dominio>/auth/confirmar` (y, si usarás vistas previas,
