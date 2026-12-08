@@ -11,6 +11,7 @@ node e2e/h3.mjs   # tarjetas, PNGI, pago, estado de cuenta, MSI, liberación, si
 node e2e/h4.mjs   # metas, apartados, luna de miel multimoneda, pago desde el apartado, Safe to Spend, calendario, selección tras error
 node e2e/h5.mjs   # primeros pasos, importación CSV/XLSX (duplicados, traspaso, deshacer), Inicio, salud, exportación
 node e2e/h6.mjs   # PWA (manifest, íconos, service worker, sin conexión), encabezados de seguridad/CSP, /auth/confirmar
+node e2e/h7.mjs   # plan de quincena 15/31, tope de salidas, comisiones esperadas (ya entró, deshacer, no llegó), Inicio
 node e2e/a11y.mjs # axe-core WCAG 2.1 AA en todas las pantallas, modo claro y oscuro (falla con violaciones serias)
 ```
 

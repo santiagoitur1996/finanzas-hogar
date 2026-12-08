@@ -81,6 +81,8 @@ Todas las tablas llevan `id uuid`, `household_id`, `created_at`, `updated_at`. M
 | `fx_rates` | household_id, currency, date (único), rate (MXN por unidad, 8 decimales), source. Capturados por el usuario |
 | `budgets` | member_id, category_id, month, amount |
 | `import_batches` | account_id, member_id, file_name, mapping jsonb, row_count, conversions jsonb (para deshacer). Solo lectura directa; se crean con `import_transactions` y se borran con `undo_import_batch`. Sin tabla de staging: la revisión vive en el navegador |
+| `pay_plans` | member_id (único), pay_day_1 < pay_day_2 (31 = último día), discretionary_limit, discretionary_category_ids uuid[]. La pareja lo ve; solo su dueño lo edita |
+| `expected_incomes` | member_id, account_id, category_id, description, amount (>0), expected_date, cancelled, transaction_id (único; se liga con `confirm_expected_income`, `undo_expected_income` lo borra). Visible si se ve la cuenta; cada quien escribe los suyos |
 | ~~`net_worth_snapshots`~~ | No hace falta: el patrimonio a cualquier fecha se deriva de saldos iniciales + movimientos (`netWorthHistory`) |
 
 ### RLS

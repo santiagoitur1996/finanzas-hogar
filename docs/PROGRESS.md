@@ -1,5 +1,32 @@
 # Registro de avances y decisiones
 
+## 2026-12-08 · H7 Plan de quincena, ingresos esperados y recomendaciones ✅
+**Entregado**
+- Migración `20261208000009`: `pay_plans` (uno por miembro: días de pago, tope de salidas, categorías de salidas) y
+  `expected_incomes` (comisiones/bonos con estado derivado). Funciones `confirm_expected_income` (crea el ingreso real
+  y lo liga, atómico) y `undo_expected_income`. RLS: la pareja ve, cada quien escribe lo suyo. Permisos explícitos
+  (tablas y EXECUTE) para el proyecto en la nube; verify.sql los revisa.
+- Motor: `paycycle.ts` (periodo 15/31 con fin de mes, reparto, estado y ritmo de salidas, salidas por categoría con
+  subcategorías y reembolsos), `expected.ts` (por mes, real vs estimado, vencidos, pendiente en rango) y `advice.ts`
+  (recomendaciones con montos: faltante, bajar salidas, sobrante a la meta o colchón, ahorro necesario por quincena,
+  "¿Ya entró…?"). BUSINESS_RULES §11–13.
+- Pantallas: **Mi quincena** (reparto, barra de salidas con marca de ritmo, "Qué hacer esta quincena", detalle por
+  bolsa, ahorro fijo para la meta principal con plan de aportación quincenal, ajustes del plan), **Ingresos esperados**
+  (captura con repetición mensual, "Ya entró" con monto/fecha/cuenta reales, deshacer, editar, "No llegó", reactivar)
+  y tarjeta **Tu quincena** en Inicio. Menú: Mi quincena e Ingresos esperados.
+
+**Verificación**
+- 278 pruebas Vitest (24 nuevas del motor, 4 de RLS, 2 de permisos). E2E h1–h7 y a11y (25 pantallas × 2 modos) en
+  verde. Migración probada en local simulando la nube (sin permisos por omisión).
+
+**Decisiones**
+- Sin tabla de presupuestos por categoría: el usuario pidió un tope de salidas por quincena; el resto se reparte por
+  bolsas. El ahorro fijo reutiliza los planes de aportación (ya reservan en Safe to Spend).
+- Salidas pagadas con tarjeta: se descuentan del pago de la tarjeta en el plan (solo las posteriores a la creación del
+  plan), para no pedir el mismo dinero dos veces.
+- El asesor con Claude (texto en lenguaje natural sobre estas cifras) queda para la siguiente entrega: requiere la
+  llave de la API de Anthropic en Vercel (solo servidor) y solo enviará cifras agregadas.
+
 ## 2026-12-08 · H6 Producción del MVP ✅ (código) · despliegue pendiente de tus cuentas
 **Entregado**
 - PWA instalable: `manifest.webmanifest` (inicio en `/inicio`, standalone, es-MX), íconos 192/512/maskable y de Apple

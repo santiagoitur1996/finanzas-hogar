@@ -12,6 +12,8 @@ import { ScopeToggle } from "@/components/scope-toggle";
 import { TransactionList } from "@/components/transaction-list";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDashboard, goalHref } from "@/lib/db/dashboard";
+import { getQuincena } from "@/lib/db/paycycle";
+import { periodLabel, SalidasMeter } from "@/components/quincena-summary";
 import { parseScope } from "@/lib/db/finance";
 import { getOnboarding } from "@/lib/db/onboarding";
 import { longDate, percentFromBp, shortDate } from "@/lib/format";
@@ -22,7 +24,7 @@ const rate = (bp: number | null) => (bp === null ? "—" : `${(bp / 100).toFixed
 
 export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
   const scope = parseScope((await searchParams).vista);
-  const [d, onboarding] = await Promise.all([getDashboard(scope), getOnboarding()]);
+  const [d, onboarding, q] = await Promise.all([getDashboard(scope), getOnboarding(), getQuincena()]);
   const { ctx, cash, sheet, mainGoal, debt, savings, health, alerts } = d;
   const { sts, liquidity, actions } = cash;
   const hasPartner = ctx.members.length >= 2;
@@ -40,6 +42,31 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
       </header>
 
       <AlertList alerts={critical} />
+
+      <Card>
+        <CardHeader className="flex flex-row items-baseline justify-between gap-2">
+          <CardTitle>Tu quincena</CardTitle>
+          <Link href="/quincena" className="text-xs underline underline-offset-4">
+            {q.plan ? "Ver plan" : "Armar plan"}
+          </Link>
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          {q.plan ? (
+            <>
+              <p className="text-xs text-muted-foreground">{periodLabel(q.plan)}</p>
+              <SalidasMeter plan={q.plan} />
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">Define tu tope de salidas y tu ahorro fijo para saber cada quincena cuánto puedes gastar.</p>
+          )}
+          {q.advice.filter((a) => a.level !== "good").slice(0, 2).map((a) => (
+            <Link key={a.title} href={a.href ?? "/quincena"} className="rounded-xl bg-muted/50 px-3 py-2 text-sm hover:bg-muted">
+              <span className="font-medium">{a.title}</span>
+              <span className="block text-muted-foreground">{a.detail}</span>
+            </Link>
+          ))}
+        </CardContent>
+      </Card>
 
       <section aria-label="Las cinco preguntas" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Card>

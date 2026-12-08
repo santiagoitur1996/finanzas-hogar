@@ -1,0 +1,145 @@
+/**
+ * Recomendaciones de la quincena. Ver docs/BUSINESS_RULES.md §13.
+ * Acciones concretas con montos, calculadas por el motor. Sugieren; nunca mueven dinero.
+ */
+import type { Alert } from "./cards";
+import type { Risk } from "./goals";
+import { formatMoney, sum, type Cents } from "./money";
+import type { QuincenaPlan } from "./paycycle";
+import { shortDate } from "../format";
+
+export type Advice = Alert;
+
+const fmt = (c: Cents) => formatMoney(c, "MXN");
+const ORDER: Advice["level"][] = ["critical", "warning", "info", "good"];
+
+export type AdviceGoal = {
+  name: string;
+  href: string;
+  risk: Risk;
+  /** Lo que falta por mes para llegar a tiempo. */
+  requiredMonthly: Cents;
+  /** Ahorro fijo de este periodo para esa meta (planes de aportación de ambos miembros). */
+  savingsThisPeriod: Cents;
+};
+
+export function quincenaAdvice(input: {
+  /** null: el miembro aún no configura su plan de quincena. */
+  plan: QuincenaPlan | null;
+  mainGoal: AdviceGoal | null;
+  overdueExpected: readonly { description: string; amount: Cents; expectedDate: string }[];
+}): Advice[] {
+  const { plan, mainGoal } = input;
+  const out: Advice[] = [];
+
+  if (!plan) {
+    out.push({
+      level: "info",
+      title: "Arma tu plan de quincena",
+      detail: "Define tus días de pago y tu tope de salidas para saber cada quincena cuánto puedes gastar y cuánto apartar.",
+      href: "/quincena",
+    });
+  } else if (plan.status === "no_income") {
+    out.push({
+      level: "warning",
+      title: "Registra tu nómina",
+      detail: "Agrega tu ingreso como regla recurrente quincenal (Confirmado) para repartir tu quincena.",
+      href: "/movimientos/recurrentes/nueva",
+    });
+  } else {
+    const { available, discretionaryLimit, margin } = plan;
+    if (available < 0) {
+      out.push({
+        level: "critical",
+        title: "Tu quincena no cubre tus compromisos",
+        detail:
+          `Faltan ${fmt(-available)} para fijos, tarjetas y ahorro, antes de cualquier salida.` +
+          (plan.savings > 0 ? ` Si pausas el ahorro de esta quincena (${fmt(plan.savings)}) ${plan.savings >= -available ? "se cubre" : `aún faltan ${fmt(-available - plan.savings)}`}.` : ""),
+        href: "/quincena",
+      });
+    } else if (margin < 0) {
+      out.push({
+        level: "warning",
+        title: `No alcanza para ${fmt(discretionaryLimit)} de salidas`,
+        detail: `Después de fijos, tarjetas y ahorro te quedan ${fmt(available)}. Baja tus salidas a ${fmt(available)} esta quincena${plan.savings > 0 ? ` o aparta ${fmt(-margin)} menos de ahorro` : ""}.`,
+        href: "/quincena",
+      });
+    }
+
+    // Salidas.
+    if (plan.discretionaryBudget > 0 || plan.spent > 0) {
+      const days = `${plan.period.daysLeft} ${plan.period.daysLeft === 1 ? "día" : "días"}`;
+      if (plan.status === "over") {
+        out.push({
+          level: "critical",
+          title: `Te pasaste ${fmt(-plan.remaining)} en salidas`,
+          detail: "Lo que gastes de más sale de tu margen o de tu ahorro. Evita más salidas hasta tu siguiente quincena.",
+          href: "/quincena",
+        });
+      } else if (plan.status === "watch") {
+        out.push({
+          level: "warning",
+          title: `Llevas ${fmt(plan.spent)} de ${fmt(plan.discretionaryBudget)} en salidas`,
+          detail: `Te quedan ${fmt(plan.remaining)} para ${days}: ${fmt(plan.dailyRemaining)} diarios.`,
+          href: "/quincena",
+        });
+      } else {
+        out.push({
+          level: "good",
+          title: `Salidas: te quedan ${fmt(plan.remaining)}`,
+          detail: `Para ${days}: ${fmt(plan.dailyRemaining)} diarios sin salirte del plan.`,
+          href: "/quincena",
+        });
+      }
+    }
+
+    // Margen positivo: sugerir a dónde mandarlo.
+    if (margin > 0) {
+      const behind = mainGoal && (mainGoal.risk === "medium" || mainGoal.risk === "high");
+      out.push({
+        level: behind ? "info" : "good",
+        title: `Te sobran ${fmt(margin)} esta quincena`,
+        detail: behind
+          ? `Apártalos para ${mainGoal!.name}: va atrasada.`
+          : "Después de fijos, tarjetas, ahorro y salidas. Súmalos a tu colchón o adelanta un MSI.",
+        href: behind ? mainGoal!.href : "/metas",
+      });
+    }
+  }
+
+  // Ahorro fijo vs lo que pide la meta principal.
+  if (mainGoal && mainGoal.risk !== "done" && mainGoal.requiredMonthly > 0) {
+    const needed = Math.ceil(mainGoal.requiredMonthly / 2);
+    if (mainGoal.savingsThisPeriod === 0) {
+      out.push({
+        level: "warning",
+        title: `Define tu ahorro fijo para ${mainGoal.name}`,
+        detail: `Para llegar a tiempo hay que apartar ${fmt(needed)} por quincena (entre los dos).`,
+        href: "/quincena",
+      });
+    } else if (mainGoal.savingsThisPeriod < needed) {
+      out.push({
+        level: "warning",
+        title: `El ahorro para ${mainGoal.name} no alcanza`,
+        detail: `Entre los dos apartan ${fmt(mainGoal.savingsThisPeriod)} esta quincena; hacen falta ${fmt(needed)} (${fmt(needed - mainGoal.savingsThisPeriod)} más).`,
+        href: "/quincena",
+      });
+    }
+  }
+
+  // Comisiones que ya debieron entrar.
+  if (input.overdueExpected.length > 0) {
+    const first = input.overdueExpected[0];
+    const more = input.overdueExpected.length - 1;
+    out.push({
+      level: "info",
+      title: `¿Ya entró ${first.description}?`,
+      detail:
+        `Esperabas ${fmt(first.amount)} el ${shortDate(first.expectedDate)}. Márcala como recibida o cambia la fecha.` +
+        (more > 0 ? ` Hay ${more} más pendientes (${fmt(sum(input.overdueExpected.slice(1).map((e) => e.amount)))}).` : ""),
+      href: "/ingresos-esperados",
+    });
+  }
+
+  return out.sort((a, b) => ORDER.indexOf(a.level) - ORDER.indexOf(b.level));
+}

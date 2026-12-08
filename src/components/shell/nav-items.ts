@@ -2,6 +2,8 @@ import {
   ArrowLeftRight,
   CalendarDays,
   CreditCard,
+  Coins,
+  Wallet,
   Home,
   Landmark,
   Layers,
@@ -19,10 +21,12 @@ export type NavItem = { href: string; label: string; icon: LucideIcon; milestone
 /** `milestone` marca módulos aún no construidos (se muestran deshabilitados, sin datos ficticios). */
 export const NAV_ITEMS: NavItem[] = [
   { href: "/inicio", label: "Inicio", icon: Home },
+  { href: "/quincena", label: "Mi quincena", icon: Wallet },
   { href: "/movimientos", label: "Movimientos", icon: ArrowLeftRight },
   { href: "/cuentas", label: "Cuentas", icon: Landmark },
   { href: "/tarjetas", label: "Tarjetas", icon: CreditCard },
   { href: "/msi", label: "Meses sin intereses", icon: Layers },
+  { href: "/ingresos-esperados", label: "Ingresos esperados", icon: Coins },
   { href: "/metas", label: "Metas", icon: Target },
   { href: "/luna-de-miel", label: "Luna de miel", icon: Plane },
   { href: "/calendario", label: "Calendario", icon: CalendarDays },

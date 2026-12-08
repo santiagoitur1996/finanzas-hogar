@@ -7,7 +7,7 @@ expected_tables(name) as (values
   ('households'),('household_members'),('household_invites'),('categories'),('accounts'),('transactions'),
   ('recurring_rules'),('credit_card_details'),('card_statements'),('installment_plans'),('fx_rates'),('goals'),
   ('goal_allocations'),('goal_contribution_plans'),('goal_external_contributions'),('trip_items'),('trip_payments'),
-  ('import_batches')
+  ('import_batches'),('pay_plans'),('expected_incomes')
 ),
 expected_functions(name) as (values
   ('accept_household_invite'),('accounts_check_owner'),('can_view_account'),('can_view_goal'),('create_household'),
@@ -16,7 +16,7 @@ expected_functions(name) as (values
   ('import_transactions'),('installment_plans_validate'),('is_household_member'),('is_household_owner'),
   ('pay_trip_item'),('release_allocation_for_payment'),('seed_default_categories'),('set_updated_at'),
   ('transactions_delete_transfer_pair'),('transactions_protect_msi'),('transactions_protect_trip'),
-  ('transactions_validate'),('undo_import_batch')
+  ('transactions_validate'),('undo_import_batch'),('confirm_expected_income'),('undo_expected_income')
 ),
 public_tables as (
   select c.relname as name, c.relrowsecurity as rls
@@ -58,7 +58,8 @@ checks(check_name, ok, detail) as (
   from (values ('current_household_id'),('current_member_id'),('is_household_member'),('is_household_owner'),
                ('can_view_account'),('can_view_goal'),('create_household'),('create_household_invite'),
                ('accept_household_invite'),('create_transfer'),('create_msi_purchase'),('pay_trip_item'),
-               ('release_allocation_for_payment'),('import_transactions'),('undo_import_batch')) e(name)
+               ('release_allocation_for_payment'),('import_transactions'),('undo_import_batch'),
+               ('confirm_expected_income'),('undo_expected_income')) e(name)
   left join pg_proc p on p.proname = e.name and p.pronamespace = 'public'::regnamespace
   group by e.name
   union all
@@ -80,7 +81,7 @@ checks(check_name, ok, detail) as (
          'households → seed_default_categories'
   union all
   -- 7. Historial de migraciones aplicado
-  select 'migraciones aplicadas', count(*) >= 8, string_agg(version, ', ' order by version)
+  select 'migraciones aplicadas', count(*) >= 9, string_agg(version, ', ' order by version)
   from supabase_migrations.schema_migrations
   union all
   -- 8. Sin datos personales sembrados: la base recién creada no debe tener hogares

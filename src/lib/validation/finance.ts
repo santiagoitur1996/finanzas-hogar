@@ -343,3 +343,39 @@ export const importConfirmSchema = z.object({
     .min(1, "Selecciona al menos un movimiento.")
     .max(5000),
 });
+
+// ---------------------------------------------------------------------------
+// H7 · Plan de quincena e ingresos esperados
+// ---------------------------------------------------------------------------
+export const payPlanSchema = z
+  .object({
+    payDay1: z.coerce.number().int().min(1, "Día inválido.").max(31, "Día inválido."),
+    payDay2: z.coerce.number().int().min(1, "Día inválido.").max(31, "Día inválido."),
+    discretionaryLimit: centsField({ positive: true, allowZero: true }),
+    categoryIds: z.array(z.string().uuid()).max(50),
+  })
+  .refine((v) => v.payDay1 < v.payDay2, { message: "El primer día de pago debe ser menor que el segundo.", path: ["payDay2"] });
+
+export const expectedIncomeSchema = z.object({
+  description: z.string().trim().min(1, "¿Qué ingreso es? (ej. Comisión diciembre)").max(80, "Máximo 80 caracteres."),
+  amount: centsField({ positive: true }),
+  expectedDate: isoDate,
+  accountId: uuid,
+  categoryId: optionalUuid,
+  /** Repetir cada mes (mismo día) para capturar varios meses de una vez. */
+  months: z.coerce.number().int().min(1, "Mínimo 1.").max(12, "Máximo 12 meses."),
+});
+
+export const expectedIncomeEditSchema = z.object({
+  id: uuid,
+  description: z.string().trim().min(1, "Escribe una descripción.").max(80, "Máximo 80 caracteres."),
+  amount: centsField({ positive: true }),
+  expectedDate: isoDate,
+});
+
+export const confirmExpectedSchema = z.object({
+  id: uuid,
+  amount: centsField({ positive: true }),
+  date: isoDate,
+  accountId: uuid,
+});

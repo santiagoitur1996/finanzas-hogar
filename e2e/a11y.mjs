@@ -73,7 +73,7 @@ await a.waitForLoadState("networkidle");
 const pages = [
   "/inicio", "/primeros-pasos", "/movimientos", "/movimientos/nuevo", "/movimientos/recurrentes", "/cuentas", "/cuentas/nueva",
   "/tarjetas", cardUrl.replace(BASE, ""), "/msi", "/msi/simulador", "/metas", "/metas/nueva", "/luna-de-miel", "/calendario",
-  "/salud", "/alertas", "/importar", "/ajustes", "/ajustes/categorias", "/mas",
+  "/salud", "/alertas", "/importar", "/ajustes", "/ajustes/categorias", "/mas", "/quincena", "/ingresos-esperados",
 ];
 for (const scheme of ["light", "dark"]) {
   await a.emulateMedia({ colorScheme: scheme });

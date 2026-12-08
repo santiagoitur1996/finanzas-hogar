@@ -15,6 +15,8 @@ describe.skipIf(!supabaseAvailable)("permisos de funciones", () => {
     ["is_household_member", { p_household_id: "00000000-0000-0000-0000-000000000000" }],
     ["can_view_account", { p_account_id: "00000000-0000-0000-0000-000000000000" }],
     ["create_household", { p_name: "x", p_display_name: "x" }],
+    ["confirm_expected_income", { p_id: "00000000-0000-0000-0000-000000000000", p_amount: 1, p_date: "2026-12-01", p_account: null }],
+    ["undo_expected_income", { p_id: "00000000-0000-0000-0000-000000000000" }],
     ["import_transactions", { p_account: "00000000-0000-0000-0000-000000000000", p_file_name: "x", p_mapping: {}, p_rows: [] }],
   ])("anon no puede ejecutar %s", async (fn, args) => {
     const { error } = await anon.rpc(fn, args);

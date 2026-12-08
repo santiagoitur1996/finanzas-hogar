@@ -241,3 +241,48 @@ metas con riesgo alto (atención) o medio (aviso) · ingreso comprometido ≥ 60
   en la otra pata; deshacer la importación lo regresa a su tipo y categoría originales.
 - Filas anteriores al saldo inicial de la cuenta no se importan: ya están incluidas en él.
 - Categoría sugerida por historial (§2, categorización automática), solo del tipo correcto (ingreso/gasto).
+
+## 11. Plan de quincena (H7)
+
+Cada miembro tiene su plan (`pay_plans`): días de pago (por omisión 15 y 31; el 31 se acota al último día del mes),
+tope de salidas por quincena y las categorías que cuentan como "salidas" (una principal incluye sus subcategorías).
+
+- **Periodo:** del último día de pago ≤ hoy a la víspera del siguiente. El día de pago abre un periodo nuevo.
+- **Reparto del ingreso del periodo, en orden:** gastos fijos → pagos de tarjeta y MSI → ahorro fijo → salidas (tope)
+  → margen. Todo lo que vence dentro del periodo se paga con ese ingreso.
+  - *Ingreso:* ocurrencias de reglas de ingreso **confirmadas** en cuentas líquidas propias + ingresos esperados ya
+    recibidos (con su monto y fecha reales). Los esperados pendientes no cuentan (§12).
+  - *Fijos:* reglas de gasto de cuentas propias de efectivo. Los cargos fijos a tarjeta no se cuentan aquí: llegan en
+    el pago de la tarjeta (sin doble conteo).
+  - *Tarjetas:* pago para no generar intereses de las tarjetas propias que vence en el periodo (estado de cuenta o
+    estimación, incluye MSI); si un pago está vencido, su saldo pendiente. Las **salidas cargadas a la tarjeta desde
+    que existe el plan** se descuentan de ese pago: ya salieron del tope en su quincena (sin doble conteo).
+  - *Ahorro fijo:* ocurrencias en el periodo de los planes de aportación del miembro (`goal_contribution_plans`).
+- `disponible = ingreso − fijos − tarjetas − ahorro`; `presupuesto de salidas = max(0, min(tope, disponible))`;
+  `margen = disponible − tope` (negativo: la quincena no alcanza para el tope).
+- **Salidas gastadas:** gastos del miembro (cualquier cuenta) en el periodo con categoría seleccionada; los reembolsos
+  restan; nunca negativo.
+- **Estado:** sin ingreso · excedido (gastado > presupuesto) · atención (≥ 80 % usado, o 15 % arriba del ritmo parejo
+  `presupuesto × días transcurridos / días del periodo`) · en plan.
+- Lo que queda por día = restante / días que faltan (contando hoy).
+
+## 12. Ingresos esperados (comisiones y bonos)
+
+- Se capturan con monto y fecha estimados (opción de repetir N meses). **No cuentan** para saldos, Safe to Spend ni el
+  plan de quincena hasta confirmarse.
+- "Ya entró" (`confirm_expected_income`) crea el ingreso real con el monto, fecha y cuenta reales, y lo liga; la
+  diferencia con lo estimado se muestra. "Deshacer" borra ese ingreso y regresa a esperado. "No llegó" lo cancela.
+- Estado derivado: cancelado › recibido (tiene movimiento ligado) › esperado. Esperado con fecha pasada = "¿Ya entró?".
+- Cada quien captura y administra los suyos; la pareja los ve si puede ver la cuenta de depósito.
+
+## 13. Recomendaciones de la quincena
+
+Reglas deterministas del motor (`advice.ts`), con montos concretos; sugieren, nunca mueven dinero:
+- Sin plan → armarlo. Sin ingreso confirmado → registrar la nómina como regla quincenal.
+- Disponible < 0 → urgente: cuánto falta y si pausar el ahorro de la quincena lo cubre.
+- Margen < 0 → bajar salidas a lo disponible o apartar |margen| menos de ahorro.
+- Salidas: excedido (cuánto), atención (restante y diario) o en plan (restante y diario).
+- Margen > 0 → a la meta principal si va en riesgo medio/alto; si no, al colchón o a adelantar un MSI.
+- Ahorro para la meta principal (entre los dos) vs `ceil(requerido mensual / 2)` por quincena: sin plan o insuficiente
+  → cuánto hace falta.
+- Ingresos esperados vencidos → "¿Ya entró…?".
