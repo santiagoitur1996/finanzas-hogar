@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CloseButton } from "@/components/close-button";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { requireHousehold } from "@/lib/auth";
@@ -15,7 +16,7 @@ export default async function NewGoalPage({ searchParams }: PageProps<"/metas/nu
   const today = todayIso();
   return (
     <div className="mx-auto grid max-w-xl gap-6">
-      <PageHeader title="Nueva meta" subtitle="Metas" />
+      <PageHeader title="Nueva meta" subtitle="Metas" actions={<CloseButton href="/metas" />} />
       <Card>
         <CardContent className="pt-5">
           <GoalForm

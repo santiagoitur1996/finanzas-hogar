@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CloseButton } from "@/components/close-button";
 import { PageHeader } from "@/components/page-header";
 import { FormMessage } from "@/components/form-field";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,7 +14,7 @@ export default async function NewAccountPage({ searchParams }: PageProps<"/cuent
   const { creada, tipo } = await searchParams;
   return (
     <div className="mx-auto grid max-w-xl gap-6">
-      <PageHeader title="Nueva cuenta" subtitle="Cuentas" />
+      <PageHeader title="Nueva cuenta" subtitle="Cuentas" actions={<CloseButton href="/cuentas" />} />
       {creada && <FormMessage ok message="Cuenta guardada. Agrega la siguiente." />}
       <Card>
         <CardContent className="pt-5">

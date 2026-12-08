@@ -57,6 +57,24 @@ await page.fill("#displayName", "Ana");
 await page.fill("#householdName", "Casa H6");
 await page.click("button[type=submit]");
 await page.waitForURL(/primeros-pasos/);
+// Las pantallas de captura se pueden cerrar (la PWA no tiene botón "atrás").
+for (const [from, to] of [
+  ["/movimientos/nuevo", "/movimientos"],
+  ["/cuentas/nueva", "/cuentas"],
+  ["/metas/nueva", "/metas"],
+  ["/movimientos/recurrentes/nueva", "/movimientos/recurrentes"],
+]) {
+  await page.goto(`${BASE}${from}`);
+  await page.getByRole("link", { name: "Cerrar" }).click();
+  await page.waitForURL((u) => u.pathname === to);
+}
+if (process.env.E2E_SHOTS) {
+  await page.setViewportSize({ width: 768, height: 700 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto(`${BASE}/movimientos/nuevo`);
+  await page.screenshot({ path: `${process.env.E2E_SHOTS}/h6-cerrar.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+}
 await page.goto(`${BASE}/inicio`);
 await page.evaluate(() => navigator.serviceWorker.ready);
 const cached = await page.evaluate(async () => {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CloseButton } from "@/components/close-button";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,7 +28,7 @@ export default async function NewTransactionPage({ searchParams }: PageProps<"/m
 
   return (
     <div className="mx-auto grid max-w-xl gap-6">
-      <PageHeader title="Registrar" subtitle="Movimientos" />
+      <PageHeader title="Registrar" subtitle="Movimientos" actions={<CloseButton href="/movimientos" />} />
       {data.accounts.length === 0 ? (
         <EmptyState
           title="Primero registra una cuenta"

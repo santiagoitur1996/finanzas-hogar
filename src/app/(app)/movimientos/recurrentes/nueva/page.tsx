@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CloseButton } from "@/components/close-button";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,7 +16,7 @@ export default async function NewRecurringPage({ searchParams }: PageProps<"/mov
   const active = accounts.filter((a) => !a.archived);
   return (
     <div className="mx-auto grid max-w-xl gap-6">
-      <PageHeader title="Nueva regla recurrente" subtitle="Recurrentes" />
+      <PageHeader title="Nueva regla recurrente" subtitle="Recurrentes" actions={<CloseButton href="/movimientos/recurrentes" />} />
       {active.length === 0 ? (
         <EmptyState title="Primero registra una cuenta" body="La regla necesita la cuenta donde se deposita o desde la que se paga." action={<Button asChild><Link href="/cuentas/nueva">Agregar cuenta</Link></Button>} />
       ) : (
