@@ -16,7 +16,12 @@
 - Gráfica de patrimonio: eje con 4 marcas redondas y margen (antes repetía "$35 k" con una serie plana).
 - Migración `20261208000006`: ninguna función ejecutable sin sesión y disparadores fuera de la API (advertencias del
   Security Advisor), `search_path` fijo en `set_updated_at`; prueba en `tests/function-grants.test.ts`.
-- `supabase/verify.sql`: verificación de solo lectura tras `db push` (0 fallas de 106 en el proyecto de producción).
+- Migración `20261208000007`: permisos explícitos de tablas para `authenticated`/`service_role`. El proyecto en la nube
+  se creó sin exposición automática de tablas y la app recibía 403 (las migraciones dependían de los GRANT por
+  omisión del stack local). Lotes de importación solo lectura. Probada en local simulando el estado de la nube.
+- `supabase/verify.sql`: verificación de solo lectura (tablas, RLS, políticas, permisos de authenticated, nada para anon,
+  funciones, search_path, catálogo, migraciones). Producción: 0 fallas de 168.
+- Producción (Supabase `Brujula`, us-west-2): migraciones 1–7 aplicadas y registradas con las mismas versiones del repo.
 - `docs/DEPLOY.md`: Supabase en la nube (`link`, `db push`, URLs de Auth, plantilla de correo), Vercel y verificación.
 
 **Verificación**

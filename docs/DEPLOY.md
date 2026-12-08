@@ -16,6 +16,8 @@ Tiempo estimado: 30–45 minutos. Costo: planes gratuitos de Supabase y Vercel (
    Antes, `npx supabase db push --dry-run` lista las migraciones pendientes sin aplicar nada.
    Después, verifica con el script de solo lectura `supabase/verify.sql` (SQL Editor → pegar → Run):
    todas las filas deben decir `ok = true` y la fila `TOTAL` debe indicar `0 fallas`.
+   Si el proyecto se creó sin "exponer automáticamente las tablas nuevas", la migración `20261208000007` concede
+   los permisos que la Data API necesita; sin ella la app recibe 403 en todas las tablas aunque RLS esté bien.
    Las categorías por defecto se siembran al crear cada hogar, así que antes del primer registro la tabla está vacía.
 3. **Authentication → URL Configuration**
    - *Site URL*: `https://<tu-dominio>` (p. ej. `https://brujula.vercel.app`).
