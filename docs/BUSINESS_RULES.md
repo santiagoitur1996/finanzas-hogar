@@ -66,10 +66,18 @@ Implementado en `src/lib/finance/cards.ts` (H3).
     no-MSI + saldo revolvente previo + mensualidades MSI del ciclo − pagos. Si el saldo inicial de la tarjeta es
     posterior al corte, se usa la deuda a esa fecha y se marca como baja confianza (puede incluir compras del
     ciclo nuevo): se sugiere capturar el estado de cuenta.
+  - **Corte anterior al registro:** si no hay estado de cuenta capturado y el límite de pago de ese corte venció antes
+    del saldo inicial de la tarjeta, se da por pagado (PNGI = 0, etiqueta "Antes de tu registro") y el saldo inicial
+    cuenta para el ciclo abierto. Si quedó pendiente, el usuario captura ese estado de cuenta y prevalece.
+    Si el límite aún no vence a la fecha del saldo inicial, se mantiene la estimación de baja confianza.
   - `pagado desde el corte` = abonos a la tarjeta con fecha > corte y ≤ hoy. `restante = máx(0, PNGI − pagado)`.
 - **Pago mínimo estimado** (si el estado de cuenta no lo trae): máx(1.5 % del saldo revolvente, 1.25 % de la línea)
   + MSI facturado en el ciclo, acotado al PNGI. Se muestra descontando lo ya pagado. Pagar solo el mínimo genera intereses.
 - **Ciclo abierto** (a pagar tras el próximo corte) = deuda actual − restante del corte cerrado − MSI no facturado al próximo corte.
+  Si el usuario capturó por adelantado el estado de cuenta del próximo corte (p. ej. lo ve en la app del banco),
+  prevalece: ciclo abierto = su PNGI − lo pagado de más sobre el corte cerrado; su límite de pago también prevalece.
+- El formulario de estado de cuenta propone el corte cerrado si aún es estimado; si ya está capturado o es anterior
+  al registro, propone el próximo corte.
 - Deuda total = saldo de la cuenta tarjeta (incluye el saldo MSI pendiente, como lo reporta el banco) =
   restante del corte cerrado + ciclo abierto + MSI por facturar.
 - Crédito disponible = línea − deuda total.

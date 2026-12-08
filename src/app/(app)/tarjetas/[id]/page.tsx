@@ -19,6 +19,8 @@ import { PlanItem } from "../plan-item";
 
 export const metadata: Metadata = { title: "Tarjeta" };
 
+const SOURCE_LABEL = { statement: "Estado de cuenta", estimate: "Estimado", before_tracking: "Antes de tu registro" } as const;
+
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
 function Row({ label, children, strong }: { label: React.ReactNode; children: React.ReactNode; strong?: boolean }) {
@@ -91,7 +93,7 @@ export default async function CardPage({ params }: PageProps<"/tarjetas/[id]">) 
                 <CardTitle className="flex items-center gap-2">
                   Pago del corte del {shortDate(status.current.closingDate)}
                   <Badge variant={status.current.source === "statement" ? "success" : "secondary"}>
-                    {status.current.source === "statement" ? "Estado de cuenta" : "Estimado"}
+                    {SOURCE_LABEL[status.current.source]}
                   </Badge>
                 </CardTitle>
                 <Money cents={status.current.remaining} className="text-3xl font-semibold" />
@@ -111,6 +113,12 @@ export default async function CardPage({ params }: PageProps<"/tarjetas/[id]">) 
                 <Row label="Pago mínimo restante">
                   <Money cents={status.current.minimum} />
                 </Row>
+                {status.current.source === "before_tracking" && (
+                  <p className="pt-2 text-xs text-muted-foreground">
+                    Este corte venció antes de que registraras la tarjeta, así que lo damos por pagado y tu saldo inicial cuenta para el ciclo
+                    abierto. Si quedó pendiente, captura su estado de cuenta (fecha de corte {shortDate(status.current.closingDate)}).
+                  </p>
+                )}
                 {status.current.lowConfidence && (
                   <p className="pt-2 text-xs text-amber-700 dark:text-amber-400">
                     Tu saldo inicial es posterior a este corte, así que la cifra puede incluir compras del ciclo nuevo. Captura el estado de cuenta para
@@ -136,7 +144,7 @@ export default async function CardPage({ params }: PageProps<"/tarjetas/[id]">) 
                 <Row label="Del corte cerrado, sin pagar">
                   <Money cents={status.current.remaining} />
                 </Row>
-                <Row label={`Ciclo abierto (corte ${shortDate(status.nextClosing)}, pago ${shortDate(status.nextDueDate)})`}>
+                <Row label={`Ciclo abierto (corte ${shortDate(status.nextClosing)}, pago ${shortDate(status.nextDueDate)})${status.nextSource === "statement" ? " · estado de cuenta" : ""}`}>
                   <Money cents={status.nextProjected} />
                 </Row>
                 <Row label="Mensualidades MSI por facturar">
@@ -231,7 +239,12 @@ export default async function CardPage({ params }: PageProps<"/tarjetas/[id]">) 
                   ))}
                 </ul>
               )}
-              <StatementForm accountId={account.id} closingDate={status.lastClosing} dueDate={status.current.dueDate} />
+              {/* Si el corte cerrado ya está resuelto (capturado o anterior al registro), se propone el siguiente. */}
+              {status.current.source === "estimate" ? (
+                <StatementForm accountId={account.id} closingDate={status.lastClosing} dueDate={status.current.dueDate} />
+              ) : (
+                <StatementForm accountId={account.id} closingDate={status.nextClosing} dueDate={status.nextDueDate} />
+              )}
             </CardContent>
           </Card>
 

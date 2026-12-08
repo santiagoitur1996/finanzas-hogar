@@ -28,6 +28,11 @@
 - Producción (Supabase `Brujula`, us-west-2): migraciones 1–8 aplicadas y registradas con las mismas versiones del repo.
 - `docs/DEPLOY.md`: Supabase en la nube (`link`, `db push`, URLs de Auth, plantilla de correo), Vercel y verificación.
 
+- Ajustes tras el primer uso real: botón **Cerrar** en las pantallas de captura (la PWA no tiene "atrás"); tarjetas
+  registradas a mitad de ciclo: un corte cuyo límite venció antes del alta se da por pagado (etiqueta "Antes de tu
+  registro"), el estado de cuenta del próximo corte capturado por adelantado prevalece sobre la estimación y el
+  formulario propone ese corte (BUSINESS_RULES §3).
+
 **Verificación**
 - 238 pruebas Vitest; E2E h1–h6 y `e2e/a11y.mjs` en verde. `e2e/h6.mjs` comprueba manifest e íconos, encabezados
   (sin `unsafe-eval` en producción), redirección segura de `/auth/confirmar` (incluye `next=//evil`), cero errores de

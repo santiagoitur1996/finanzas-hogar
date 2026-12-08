@@ -152,6 +152,42 @@ describe("estado de la tarjeta al 8-dic", () => {
   });
 });
 
+describe("tarjeta registrada a mitad de ciclo", () => {
+  // Saldo inicial de $8,000 el 8-dic; corte día 13, 10 días para pagar (corte 13-nov venció el 23-nov).
+  const acc: AccountInput = { id: "mp", type: "credit_card", isLiquid: false, openingBalance: 800_000, openingDate: "2026-12-08" };
+  const mp: CardInfo = { id: "mp", name: "Mercado Pago", statementDay: 13, paymentDueDays: 10, creditLimit: 3_000_000, annualFee: null, annualFeeMonth: null, openingDate: "2026-12-08" };
+  const mpStatus = (statements: Statement[] = [], flows: TxnInput[] = [], today = "2026-12-08") =>
+    cardStatus({ card: mp, debtAt: (d) => accountBalance(acc, flows, d), flows, installments: [], statements, today });
+
+  it("un corte que venció antes del alta se da por pagado y el saldo inicial es del ciclo abierto", () => {
+    const st = mpStatus();
+    expect([st.current.closingDate, st.current.source, st.current.remaining, st.current.overdue]).toEqual(["2026-11-13", "before_tracking", 0, false]);
+    expect([st.nextClosing, st.nextProjected, st.nextDueDate, st.nextSource]).toEqual(["2026-12-13", 800_000, "2026-12-23", "estimate"]);
+    expect(upcomingCardOutflows(mp, st, [], "2027-01-31", "2026-12-08")).toEqual([{ date: "2026-12-23", amount: 800_000 }]);
+  });
+
+  it("si el corte anterior quedó pendiente, su estado de cuenta capturado prevalece", () => {
+    const st = mpStatus([{ closingDate: "2026-11-13", dueDate: "2026-11-23", statementBalance: 300_000, noInterestPayment: 300_000, minimumPayment: null }]);
+    expect([st.current.source, st.current.remaining, st.current.overdue]).toEqual(["statement", 300_000, true]);
+    expect(st.nextProjected).toBe(500_000);
+  });
+
+  it("el estado de cuenta del próximo corte capturado por adelantado prevalece sobre la estimación", () => {
+    const next: Statement = { closingDate: "2026-12-13", dueDate: "2026-12-22", statementBalance: 850_000, noInterestPayment: 850_000, minimumPayment: null };
+    const st = mpStatus([next]);
+    expect([st.nextProjected, st.nextDueDate, st.nextSource]).toEqual([850_000, "2026-12-22", "statement"]);
+    // Un abono de $2,000 antes del corte reduce lo que falta de ese estado de cuenta.
+    const paid = mpStatus([next], [{ accountId: "mp", date: "2026-12-10", amount: 200_000 }], "2026-12-11");
+    expect(paid.nextProjected).toBe(650_000);
+  });
+
+  it("si el límite del corte anterior aún no vence (Amex corte 3, 12 días), sigue pendiente con baja confianza", () => {
+    const amex: CardInfo = { ...mp, statementDay: 3, paymentDueDays: 12 };
+    const st = cardStatus({ card: amex, debtAt: (d) => accountBalance(acc, [], d), flows: [], installments: [], statements: [], today: "2026-12-08" });
+    expect([st.current.closingDate, st.current.source, st.current.remaining, st.current.lowConfidence]).toEqual(["2026-12-03", "estimate", 800_000, true]);
+  });
+});
+
 describe("salidas futuras y alertas", () => {
   it("pendiente actual, ciclo abierto y MSI posteriores", () => {
     const s = status("2026-12-08");

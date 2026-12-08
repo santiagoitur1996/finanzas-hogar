@@ -42,7 +42,11 @@ export type PaymentInfo = {
   minimum: Cents;
   paidSince: Cents;
   remaining: Cents;
-  source: "statement" | "estimate";
+  /**
+   * statement: dato del banco · estimate: estimación del motor ·
+   * before_tracking: el corte venció antes del saldo inicial de la tarjeta; se da por pagado (si no, captura su estado de cuenta).
+   */
+  source: "statement" | "estimate" | "before_tracking";
   /** La estimación parte de un saldo inicial posterior al corte: puede sobrestimar. Captura el estado de cuenta. */
   lowConfidence: boolean;
   daysLeft: number;
@@ -58,9 +62,11 @@ export type CardStatus = {
   nextClosing: IsoDate;
   /** Pago del último estado de cuenta (puede estar ya cubierto). */
   current: PaymentInfo;
-  /** Lo acumulado en el ciclo abierto, a pagar después del próximo corte. */
+  /** Lo acumulado en el ciclo abierto, a pagar después del próximo corte (neto de pagos adelantados). */
   nextProjected: Cents;
   nextDueDate: IsoDate;
+  /** statement: el usuario capturó por adelantado el estado de cuenta del próximo corte y prevalece. */
+  nextSource: "statement" | "estimate";
   nextAnnualFee: { date: IsoDate; amount: Cents } | null;
 };
 
@@ -92,12 +98,19 @@ export function cardStatus(args: {
   const paidSince = sum(flows.filter((f) => f.amount > 0 && compareDates(f.date, lastClosing) > 0 && compareDates(f.date, today) <= 0).map((f) => f.amount));
   const msiBilled = sum(installments.filter((i) => i.closingDate === lastClosing).map((i) => i.amount));
 
+  // Un corte cuyo límite de pago venció antes del saldo inicial no tiene historial en la app: se da por pagado y el
+  // saldo inicial se atribuye al ciclo abierto. Si quedó pendiente, el usuario captura ese estado de cuenta (prevalece).
+  const beforeTracking = !statement && compareDates(dueDate, card.openingDate) < 0;
+
   let noInterest: Cents;
   let minimum: Cents;
   let lowConfidence = false;
   if (statement) {
     noInterest = statement.noInterestPayment;
     minimum = statement.minimumPayment ?? estimateMinimum(noInterest, msiBilled, card.creditLimit);
+  } else if (beforeTracking) {
+    noInterest = 0;
+    minimum = 0;
   } else {
     const asOf = compareDates(lastClosing, card.openingDate) < 0 ? card.openingDate : lastClosing;
     lowConfidence = asOf !== lastClosing;
@@ -107,8 +120,14 @@ export function cardStatus(args: {
   const remaining = Math.max(0, noInterest - paidSince);
   const daysLeft = daysBetween(today, dueDate);
 
-  // Ciclo abierto: deuda actual sin lo que falta del ciclo anterior ni las mensualidades aún no facturadas.
-  const nextProjected = Math.max(0, debt - remaining - unbilledAt(installments, nextClosing));
+  // Ciclo abierto. Si el usuario capturó por adelantado el estado de cuenta del próximo corte, prevalece
+  // (menos lo pagado de más sobre el corte cerrado). Si no: deuda actual sin lo que falta del ciclo anterior
+  // ni las mensualidades aún no facturadas.
+  const nextStatement = statements.find((s) => s.closingDate === nextClosing);
+  const prepaid = Math.max(0, paidSince - noInterest);
+  const nextProjected = nextStatement
+    ? Math.max(0, nextStatement.noInterestPayment - prepaid)
+    : Math.max(0, debt - remaining - unbilledAt(installments, nextClosing));
 
   let nextAnnualFee: CardStatus["nextAnnualFee"] = null;
   if (card.annualFee && card.annualFeeMonth) {
@@ -131,13 +150,14 @@ export function cardStatus(args: {
       minimum: Math.max(0, minimum - paidSince),
       paidSince,
       remaining,
-      source: statement ? "statement" : "estimate",
+      source: statement ? "statement" : beforeTracking ? "before_tracking" : "estimate",
       lowConfidence,
       daysLeft,
       overdue: remaining > 0 && daysLeft < 0,
     },
     nextProjected,
-    nextDueDate: dueDateFor(nextClosing, card),
+    nextDueDate: nextStatement?.dueDate ?? dueDateFor(nextClosing, card),
+    nextSource: nextStatement ? "statement" : "estimate",
     nextAnnualFee,
   };
 }
