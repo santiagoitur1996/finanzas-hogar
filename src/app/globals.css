@@ -72,7 +72,21 @@
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv11", "ss01";
   }
+  /* Una rejilla sin columnas explícitas no debe crecer más que su contenedor (evita scroll horizontal en móvil). */
+  .grid:not([class*="grid-cols-"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Gráficas (dataviz: categórica slot 1, seleccionada por modo) */
+:root {
+  --series-1: #257de0;
+  --chart-grid: oklch(0.91 0.006 247);
+}
+.dark {
+  --series-1: #338ced;
+  --chart-grid: oklch(1 0 0 / 8%);
 }

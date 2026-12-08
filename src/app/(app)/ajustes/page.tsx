@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -79,6 +80,17 @@ export default async function SettingsPage() {
               )}
             </>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Personalización</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Link href="/ajustes/categorias" className="text-sm font-medium underline-offset-4 hover:underline">
+            Categorías y subcategorías →
+          </Link>
         </CardContent>
       </Card>
 

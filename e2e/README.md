@@ -1,0 +1,13 @@
+# Pruebas E2E (navegador)
+
+Recorren los flujos de cada hito contra la app real con Supabase local. Crean usuarios nuevos en cada corrida.
+
+```bash
+npm run db:start
+npm run build && npx next start -p 3000
+node e2e/h1.mjs   # auth, hogar, invitación de pareja
+node e2e/h2.mjs   # cuentas, movimientos, transferencias, conciliación, recurrentes, privacidad
+```
+
+Requiere Playwright con Chromium (`npx playwright install chromium` si no lo tienes).
+Variables opcionales: `E2E_BASE` (URL de la app), `E2E_SHOTS` (carpeta de capturas).

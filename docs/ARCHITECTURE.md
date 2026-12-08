@@ -58,12 +58,12 @@ Todas las tablas llevan `id uuid`, `household_id`, `created_at`, `updated_at`. M
 | `households` | name, base_currency (MXN), settings jsonb (colchón, horizonte StS, % contingencia) |
 | `household_members` | user_id → auth.users, display_name, role (`owner`/`member`) |
 | `household_invites` | email, token_hash, expires_at, accepted_at |
-| `institutions` | nombre (BBVA, Amex, Nu, Banorte, Santander, …), csv_mapping jsonb |
-| `accounts` | owner_member_id, visibility (`shared`/`private`), name, institution_id, type (`checking`,`savings`,`cash`,`investment`,`credit_card`,`loan`,`asset`,`other_liability`), currency, is_liquid, opening_balance, opening_date, annual_yield, archived_at |
+| `institutions` | *(H5, con importación CSV)* nombre y csv_mapping jsonb. En H2 la institución es texto libre en `accounts` |
+| `accounts` | owner_member_id, visibility (`shared`/`private`), name, institution_id, type (`checking`,`savings`,`cash`,`investment`,`credit_card`,`loan`,`asset`,`other_liability`), currency (solo MXN hasta H4), is_liquid, opening_balance, opening_date, annual_yield_bp, archived_at |
 | `credit_card_details` | account_id, last4 (char(4)), credit_limit, statement_day, payment_due_days, annual_fee, annual_fee_month, interest_rate_annual, benefits |
 | `card_statements` | account_id, period_start, closing_date, due_date, statement_balance, minimum_payment, no_interest_payment |
 | `categories` | parent_id, name, kind (`income`/`expense`), nature (`essential`/`discretionary`/`extraordinary`), icon, color |
-| `merchant_rules` | pattern, category_id (categorización automática aprendida) |
+| ~~`merchant_rules`~~ | No hace falta: la categoría se sugiere a partir del historial de movimientos (`categorize.ts`) |
 | `transactions` | account_id, member_id, date, amount (>0), type (`income`,`expense`,`transfer_out`,`transfer_in`,`adjustment`), category_id, merchant, description, transfer_id (liga las 2 patas), installment_plan_id, goal_id, is_refund, status (`posted`/`pending`), import_batch_id, dedup_hash |
 | `installment_plans` | card_account_id, purchase_transaction_id, merchant, concept, original_amount, purchase_date, months, first_statement_date, paid_override, closed_at |
 | `recurring_rules` | account_id, member_id, type (income/expense), amount, category_id, frequency (`weekly`,`biweekly`,`semimonthly`,`monthly`,`yearly`), anchor_day(s), start/end, certainty (`confirmed`/`expected`) |
@@ -77,7 +77,7 @@ Todas las tablas llevan `id uuid`, `household_id`, `created_at`, `updated_at`. M
 | `fx_rates` | date, base, quote, rate, source |
 | `budgets` | member_id, category_id, month, amount |
 | `import_batches` / `import_rows` | archivo, cuenta, mapeo, estado; filas en staging con sugerencias |
-| `net_worth_snapshots` | date, member_id (null = hogar), assets, liabilities, liquid |
+| ~~`net_worth_snapshots`~~ | No hace falta: el patrimonio a cualquier fecha se deriva de saldos iniciales + movimientos (`netWorthHistory`) |
 
 ### RLS
 - Función `is_household_member(household_id)` (SECURITY DEFINER, `auth.uid()`).

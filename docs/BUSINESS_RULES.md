@@ -28,7 +28,14 @@ Cada cuenta es un **activo** (débito, ahorro, efectivo, inversión, activo) o u
 | Diferencia con el banco | `adjustment` (visible, con nota) | No (se reporta aparte) |
 | Reembolso/devolución | `income` con `is_refund=true` → netea la categoría original | Reduce gasto |
 
-Saldo de cuenta = saldo inicial + Σ movimientos firmados. Para pasivos, el saldo positivo = deuda.
+**Convención de signo (implementada):** `amount` es el flujo de dinero que *entra* a la cuenta. Gasto negativo,
+ingreso positivo, en cualquier tipo de cuenta.
+- Activo: `saldo = saldo_inicial + Σ amount`.
+- Pasivo: `deuda = deuda_inicial − Σ amount` (una compra con tarjeta de −$500 sube la deuda $500; el pago, +$500, la baja).
+- Un reembolso es un `expense` con monto positivo: resta del gasto de su categoría.
+
+**Saldo inicial:** cada cuenta tiene un saldo (o deuda) inicial a una fecha. Los movimientos anteriores a esa fecha
+ya están incluidos en él: no se aceptan en captura y no se ofrecen al registrar recurrentes.
 
 ### Dos lentes de gasto
 - **Gasto adquirido (devengado)**: compras en la fecha en que se hicieron. Se usa para analizar consumo por categoría.
@@ -36,6 +43,15 @@ Saldo de cuenta = saldo inicial + Σ movimientos firmados. Para pasivos, el sald
   Se usa para Safe to Spend, calendario y proyecciones.
 - Los presupuestos mensuales por categoría usan **gasto adquirido**, excepto las compras a MSI, que consumen
   presupuesto por su **mensualidad** (para no reventar el presupuesto del mes de compra). Se muestra la nota.
+
+### Recurrentes
+Las reglas (nómina, renta, suscripciones) generan ocurrencias para calendario, Safe to Spend y proyecciones, pero
+**no se registran solas**: el usuario confirma cada ocurrencia ya ocurrida (fecha ≤ hoy). Registrar una nómina futura
+inflaría la liquidez de hoy. Equivalente mensual: semanal ×52/12, cada 14 días ×26/12, quincenal ×2, anual /12.
+
+### Categorización automática
+Se sugiere la categoría más usada con el mismo comercio normalizado (sin acentos, sin "SA de CV", sin lo que sigue
+a `*`, sin números largos). Coincidencia exacta primero; si no hay, por prefijo. El usuario siempre puede cambiarla.
 
 ## 3. Tarjetas de crédito
 

@@ -1,5 +1,31 @@
 # Registro de avances y decisiones
 
+## 2026-12-08 · H2 Cuentas y movimientos ✅
+**Entregado**
+- Migración `20261208000002`: cuentas (privadas/compartidas por dueño), categorías con catálogo por defecto
+  (24 principales + subcategorías, sembradas al crear el hogar), movimientos, transferencias atómicas
+  (`create_transfer`, dos patas ligadas; borrar una borra ambas), reglas recurrentes. RLS en todas.
+- Motor: `accounts.ts` (saldos, patrimonio, liquidez, historial mensual, conciliación), `transactions.ts`
+  (resumen sin transferencias ni ajustes, reembolsos, tasa de ahorro, naturaleza), `recurrence.ts`
+  (semanal, cada 14 días, quincenal con último día, mensual acotado, anual), `categorize.ts`.
+- Pantallas: Cuentas (resumen, agrupación disponible/inversiones/deudas, detalle, conciliación, editar, archivar),
+  Movimientos (mes, filtros, resumen, ¿en qué se fue?), captura rápida (botón +, chips de categorías frecuentes,
+  sugerencia por comercio, cuenta recordada, "guardar y registrar otro"), edición/borrado, Recurrentes,
+  Categorías, Inicio con 3 de las 5 preguntas con datos reales y gráfica de patrimonio. Selector Yo/Hogar.
+
+**Verificación**
+- 97 pruebas Vitest (78 motor + 19 RLS). Entre ellas: compra con tarjeta + pago = un solo gasto y patrimonio
+  sin cambio; transferencias no alteran ingreso/gasto; la pareja no ve cuentas privadas ni sus movimientos;
+  nadie crea cuentas a nombre del otro; transferencias solo por función atómica.
+- E2E `e2e/h2.mjs` (14 verificaciones con cifras exactas), sin scroll horizontal en móvil; `e2e/h1.mjs` sigue en verde.
+
+**Decisiones**
+- Signo único: `amount` = flujo entrante (ver BUSINESS_RULES §2).
+- Recurrentes no se autoregistran; solo ocurrencias con fecha ≤ hoy y ≥ saldo inicial.
+- Sin tablas `merchant_rules` ni `net_worth_snapshots`: se derivan del historial.
+- Cuentas solo en MXN hasta H4 (tipos de cambio).
+- Gráficas: serie 1 `#257de0` / `#338ced` (oscuro), línea 2 px, área 10 %, tooltip, tabla accesible.
+
 ## 2026-12-08 · H1 Cimientos ✅
 **Entregado**
 - Proyecto Next.js 16 + TypeScript + Tailwind 4, tema claro/oscuro, navegación móvil (barra inferior) y escritorio (barra lateral).
@@ -26,10 +52,9 @@
   visibilidad por cuenta (compartida/privada), StS por persona, lentes de gasto, fórmula StS, costos y nombre provisional.
 - Entrevista financiera enviada (pendiente de respuestas; los datos irán al onboarding, nunca al repo).
 
-## Siguiente: H2 · Cuentas y movimientos
-Cuentas (incluye visibilidad), movimientos, transferencias sin doble conteo, categorías por defecto,
-captura rápida, recurrentes, patrimonio neto e historial.
+## Siguiente: H3 · Tarjetas y MSI
+Datos de tarjeta (línea, corte, límite de pago, anualidad, tasa), estados de cuenta, pago para no generar intereses,
+utilización, planes MSI con calendario, comprometido mensual, curva de liberación y simulador.
 
 ## Pendientes del usuario
-- Usuario real de GitHub para `finanzas-hogar` (para subir el código).
 - Respuestas de la entrevista (MSI y estados de cuenta reales = prueba de aceptación de H3).

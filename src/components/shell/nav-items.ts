@@ -16,8 +16,8 @@ export type NavItem = { href: string; label: string; icon: LucideIcon; milestone
 /** `milestone` marca módulos aún no construidos (se muestran deshabilitados, sin datos ficticios). */
 export const NAV_ITEMS: NavItem[] = [
   { href: "/inicio", label: "Inicio", icon: Home },
-  { href: "/movimientos", label: "Movimientos", icon: ArrowLeftRight, milestone: "H2" },
-  { href: "/cuentas", label: "Cuentas", icon: Landmark, milestone: "H2" },
+  { href: "/movimientos", label: "Movimientos", icon: ArrowLeftRight },
+  { href: "/cuentas", label: "Cuentas", icon: Landmark },
   { href: "/tarjetas", label: "Tarjetas", icon: CreditCard, milestone: "H3" },
   { href: "/msi", label: "Meses sin intereses", icon: Layers, milestone: "H3" },
   { href: "/metas", label: "Metas", icon: Target, milestone: "H4" },
@@ -26,4 +26,4 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/ajustes", label: "Ajustes", icon: Settings },
 ];
 
-export const MOBILE_NAV = ["/inicio", "/movimientos", "/metas", "/ajustes"];
+export const MOBILE_NAV = ["/inicio", "/movimientos", "/cuentas", "/ajustes"];

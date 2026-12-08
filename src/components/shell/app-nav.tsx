@@ -16,6 +16,12 @@ export function Sidebar({ householdName }: { householdName: string }) {
         </span>
         <span className="truncate">{householdName}</span>
       </div>
+      <Link
+        href="/movimientos/nuevo"
+        className="mb-4 flex h-10 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
+      >
+        <Plus className="size-4" aria-hidden /> Registrar
+      </Link>
       <nav aria-label="Principal" className="grid gap-0.5">
         {NAV_ITEMS.map((item) => {
           const active = pathname.startsWith(item.href);
@@ -92,14 +98,13 @@ export function BottomNav() {
     >
       {left.map(render)}
       <span className="flex flex-1 justify-center">
-        <span
-          aria-disabled
-          title="Captura rápida disponible en H2"
-          className="-mt-6 grid size-14 place-items-center rounded-full bg-primary/40 text-primary-foreground shadow-lg"
+        <Link
+          href="/movimientos/nuevo"
+          className="-mt-6 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           <Plus className="size-6" aria-hidden />
-          <span className="sr-only">Registrar gasto (disponible pronto)</span>
-        </span>
+          <span className="sr-only">Registrar movimiento</span>
+        </Link>
       </span>
       {right.map(render)}
     </nav>
