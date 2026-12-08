@@ -14,6 +14,9 @@
   lectores de pantalla, contraste del verde de ingresos (`emerald-700`, 4.5:1) y orden de encabezados
   (`CardTitle` ahora es `h2`). Resultado: 0 violaciones, incluidas las moderadas.
 - Gráfica de patrimonio: eje con 4 marcas redondas y margen (antes repetía "$35 k" con una serie plana).
+- Migración `20261208000006`: ninguna función ejecutable sin sesión y disparadores fuera de la API (advertencias del
+  Security Advisor), `search_path` fijo en `set_updated_at`; prueba en `tests/function-grants.test.ts`.
+- `supabase/verify.sql`: verificación de solo lectura tras `db push` (0 fallas de 106 en el proyecto de producción).
 - `docs/DEPLOY.md`: Supabase en la nube (`link`, `db push`, URLs de Auth, plantilla de correo), Vercel y verificación.
 
 **Verificación**
