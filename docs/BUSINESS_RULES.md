@@ -274,6 +274,13 @@ tope de salidas por quincena y las categorías que cuentan como "salidas" (una p
   diferencia con lo estimado se muestra. "Deshacer" borra ese ingreso y regresa a esperado. "No llegó" lo cancela.
 - Estado derivado: cancelado › recibido (tiene movimiento ligado) › esperado. Esperado con fecha pasada = "¿Ya entró?".
 - Cada quien captura y administra los suyos; la pareja los ve si puede ver la cuenta de depósito.
+- **Proyección por mes** (`projection.ts`, pantalla Ingresos esperados): del mes en curso (de hoy a fin de mes) hasta el
+  último mes con comisiones esperadas (mínimo 3 meses, máximo 12). Por mes: ingreso seguro (nómina confirmada y
+  comisiones ya recibidas) − fijos − tarjetas y MSI (estados de cuenta, ciclo abierto neto de salidas y mensualidades
+  MSI posteriores) − ahorro fijo − salidas (mes en curso: lo que queda de la quincena actual + el tope por cada pago
+  futuro; meses siguientes: tope × días de pago del mes) = **te quedaría (seguro)**; + comisiones esperadas (las
+  vencidas en el mes en curso) = **con comisiones**. Solo informativa: no cambia Safe to Spend ni la quincena.
+  Las compras nuevas con tarjeta fuera de las salidas no se proyectan.
 
 ## 13. Recomendaciones de la quincena
 

@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireHousehold } from "@/lib/auth";
 import { getAccounts, getCategories } from "@/lib/db/finance";
-import { getExpectedIncomes } from "@/lib/db/paycycle";
+import { getExpectedIncomes, getQuincena } from "@/lib/db/paycycle";
+import { ProjectionTable } from "./projection";
 import { isLiability } from "@/lib/finance/accounts";
 import { todayIso } from "@/lib/finance/dates";
 import { expectedByMonth, expectedStatus } from "@/lib/finance/expected";
@@ -17,7 +18,7 @@ import { ConfirmExpectedForm, EditExpectedForm, ExpectedIncomeForm } from "../qu
 export const metadata: Metadata = { title: "Ingresos esperados" };
 
 export default async function ExpectedIncomesPage() {
-  const [ctx, all, accounts, categories] = await Promise.all([requireHousehold(), getExpectedIncomes(), getAccounts(), getCategories()]);
+  const [ctx, all, accounts, categories, q] = await Promise.all([requireHousehold(), getExpectedIncomes(), getAccounts(), getCategories(), getQuincena()]);
   const today = todayIso();
   const mine = all.filter((e) => e.memberId === ctx.member.id);
   const months = expectedByMonth(mine);
@@ -35,6 +36,8 @@ export default async function ExpectedIncomesPage() {
         Captura lo que sabes que va a llegar este mes y los siguientes. No cuenta en tu saldo, tu Safe to Spend ni tu quincena hasta que marques
         <span className="font-medium text-foreground"> Ya entró</span> con el monto real.
       </p>
+
+      <ProjectionTable rows={q.projection} hasPlan={q.payPlan !== null} />
 
       <Card>
         <CardHeader>

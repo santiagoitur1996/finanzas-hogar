@@ -108,7 +108,7 @@ await a.fill("#ei-months", "2");
 await a.getByRole("button", { name: "Guardar ingreso esperado" }).click();
 await a.getByText("2 ingresos esperados guardados (uno por mes).").waitFor();
 await a.goto(`${BASE}/ingresos-esperados`);
-await expectText("¿Ya entró?", "Por llegar $15,000.00");
+await expectText("¿Ya entró?", "Por llegar $15,000.00", "Proyección por mes", "Te quedaría (seguro)", "Con comisiones");
 await a.goto(`${BASE}/quincena`);
 await expectText("¿Ya entró Comisión e2e?");
 // Una comisión esperada no cuenta todavía.

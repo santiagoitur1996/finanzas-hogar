@@ -14,9 +14,11 @@
   bolsa, ahorro fijo para la meta principal con plan de aportación quincenal, ajustes del plan), **Ingresos esperados**
   (captura con repetición mensual, "Ya entró" con monto/fecha/cuenta reales, deshacer, editar, "No llegó", reactivar)
   y tarjeta **Tu quincena** en Inicio. Menú: Mi quincena e Ingresos esperados.
+- Proyección por mes en Ingresos esperados (`projection.ts`): lo seguro vs con comisiones esperadas, mes a mes,
+  sin afectar Safe to Spend (pedido tras las primeras pruebas).
 
 **Verificación**
-- 278 pruebas Vitest (24 nuevas del motor, 4 de RLS, 2 de permisos). E2E h1–h7 y a11y (25 pantallas × 2 modos) en
+- 283 pruebas Vitest (29 nuevas del motor, 4 de RLS, 2 de permisos). E2E h1–h7 y a11y (25 pantallas × 2 modos) en
   verde. Migración probada en local simulando la nube (sin permisos por omisión).
 
 **Decisiones**

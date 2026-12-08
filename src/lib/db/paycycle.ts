@@ -4,10 +4,11 @@ import { requireHousehold } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { isLiability } from "@/lib/finance/accounts";
 import { quincenaAdvice } from "@/lib/finance/advice";
-import { addMonths, compareDates, todayIso, type IsoDate } from "@/lib/finance/dates";
+import { addDays, addMonths, compareDates, todayIso, type IsoDate } from "@/lib/finance/dates";
 import { overdueExpected, pendingBetween, type ExpectedIncome } from "@/lib/finance/expected";
 import { parseCents, sum, type Cents } from "@/lib/finance/money";
 import { currentPayPeriod, discretionarySpent, quincenaPlan, type PayDays, type PlanLine } from "@/lib/finance/paycycle";
+import { monthlyProjection, projectionMonths, type FlowLine } from "@/lib/finance/projection";
 import { occurrences } from "@/lib/finance/recurrence";
 import { getCardViews } from "./cards";
 import { goalHref } from "./dashboard";
@@ -130,19 +131,25 @@ export const getQuincena = cache(async () => {
     discretionarySpent({ txns: accountId ? spendTxns.filter((t) => t.accountId === accountId) : spendTxns, categories, selected, memberId: me, from, to });
   const spent = spentOn(null, start, end);
 
+  /** Pago de tarjeta menos las salidas cargadas a ella en ese ciclo desde que existe el plan (ya presupuestadas). */
+  const netOfSalidas = (accountId: string, amount: Cents, cycleFrom: IsoDate, cycleTo: IsoDate) => {
+    if (amount <= 0) return { net: 0, already: 0 };
+    const since = payPlan && compareDates(payPlan.since, cycleFrom) > 0 ? payPlan.since : cycleFrom;
+    const already = payPlan && compareDates(since, cycleTo) <= 0 ? Math.min(amount, spentOn(accountId, since, cycleTo)) : 0;
+    return { net: amount - already, already };
+  };
+  const myCards = cards.filter((c) => c.account.ownerMemberId === me && !c.account.archived && c.status && c.info);
+
   // Tarjetas: pagos que vencen en el periodo (pago para no generar intereses, incluye MSI).
   // Las salidas cargadas a la tarjeta desde que existe el plan ya se presupuestaron en su quincena: se descuentan.
   const cardLines: PlanLine[] = [];
   let cardSalidasDeducted: Cents = 0;
-  for (const c of cards) {
-    if (c.account.ownerMemberId !== me || c.account.archived || !c.status || !c.info) continue;
-    const s = c.status;
+  for (const c of myCards) {
+    const s = c.status!;
     const add = (date: IsoDate, amount: Cents, cycleFrom: IsoDate, cycleTo: IsoDate, label: string) => {
-      if (amount <= 0) return;
-      const since = payPlan && compareDates(payPlan.since, cycleFrom) > 0 ? payPlan.since : cycleFrom;
-      const already = payPlan && compareDates(since, cycleTo) <= 0 ? Math.min(amount, spentOn(c.account.id, since, cycleTo)) : 0;
+      const { net, already } = netOfSalidas(c.account.id, amount, cycleFrom, cycleTo);
       cardSalidasDeducted += already;
-      if (amount - already > 0) cardLines.push({ label, date, amount: amount - already });
+      if (net > 0) cardLines.push({ label, date, amount: net });
     };
     const cur = s.current;
     // Ciclo del pago actual: del corte anterior (exclusivo) al corte del estado de cuenta.
@@ -180,6 +187,42 @@ export const getQuincena = cache(async () => {
       }
     : null;
 
+  // Proyección por mes (§12): de hoy al fin del último mes proyectado. Lo seguro y lo esperado por separado.
+  const months = projectionMonths(today, myExpected);
+  const horizon = addDays(addMonths(`${today.slice(0, 7)}-01`, months), -1);
+  const ruleLines = (pred: (r: (typeof rules)[number]) => boolean): FlowLine[] =>
+    rules.filter((r) => r.active && pred(r)).flatMap((r) => occurrences(r, today, horizon).map((o) => ({ date: o.date, amount: o.amount })));
+  const projCards: FlowLine[] = [];
+  for (const c of myCards) {
+    const s = c.status!;
+    const cur = s.current;
+    if (cur.remaining > 0 && (cur.overdue || compareDates(cur.dueDate, today) >= 0)) {
+      projCards.push({ date: cur.overdue ? today : cur.dueDate, amount: netOfSalidas(c.account.id, cur.remaining, addMonths(cur.closingDate, -1), cur.closingDate).net });
+    }
+    projCards.push({ date: s.nextDueDate, amount: netOfSalidas(c.account.id, s.nextProjected, s.lastClosing, s.nextClosing).net });
+    for (const it of c.installments) {
+      if (compareDates(it.closingDate, s.nextClosing) > 0 && compareDates(it.dueDate, horizon) <= 0) projCards.push({ date: it.dueDate, amount: it.amount });
+    }
+  }
+  const projection = monthlyProjection({
+    today,
+    months,
+    income: [
+      ...ruleLines((r) => r.type === "income" && r.certainty === "confirmed" && liquidIds.has(r.accountId)),
+      // Comisiones que ya entraron (monto real) cuentan como seguras.
+      ...myExpected.filter((e) => !e.cancelled && e.received).map((e) => ({ date: e.received!.date, amount: e.received!.amount })),
+    ],
+    expected: myExpected,
+    fixed: ruleLines((r) => r.type === "expense" && cashIds.has(r.accountId)),
+    cards: projCards.filter((l) => l.amount > 0),
+    savings: contributions
+      .filter((p) => p.active && p.memberId === me && activeGoals.has(p.goalId))
+      .flatMap((p) => occurrences(asRule(p), today, horizon).map((o) => ({ date: o.date, amount: o.amount }))),
+    payDays: payPlan?.payDays ?? null,
+    discretionaryLimit: payPlan?.discretionaryLimit ?? 0,
+    currentRemaining: plan ? plan.remaining : 0,
+  });
+
   const overdue = overdueExpected(myExpected, today);
   const advice = quincenaAdvice({ plan, mainGoal, overdueExpected: overdue });
 
@@ -193,6 +236,7 @@ export const getQuincena = cache(async () => {
     cardSalidasDeducted,
     advice,
     mainGoal,
+    projection,
     /** Comisiones aún esperadas dentro del periodo: no cuentan hasta que entren. */
     expectedPending: pendingBetween(myExpected, today, end),
     overdue,
