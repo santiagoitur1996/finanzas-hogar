@@ -24,20 +24,24 @@ src/
   app/
     (auth)/login, registro, invitacion/[token]
     (app)/                      ← protegido por proxy + RLS
-      inicio/                   dashboard
-      movimientos/              lista, filtros, captura, importar/
+      inicio/                   dashboard (5 preguntas, salud, alertas, tendencia)
+      primeros-pasos/           configuración inicial guiada
+      movimientos/              lista, filtros, captura, recurrentes
+      importar/                 CSV/XLSX: columnas → revisión → confirmar; historial con deshacer
+      salud/, alertas/
       cuentas/                  cuentas, detalle, patrimonio
       tarjetas/                 tarjetas, estados de cuenta
       msi/                      planes, calendario, simulador
       metas/                    metas, detalle; luna-de-miel/
       calendario/
       ajustes/                  hogar, miembros, categorías, colchón, exportar
-    api/                        export, import (parseo), schedules (fase 5)
+    exportar/route.ts           descarga JSON (respaldo) y CSV de movimientos
   components/ui                 shadcn
   components/<dominio>          tarjetas KPI, gráficas, formularios
   lib/
-    finance/                    MOTOR PURO: money, dates, accounts, cards, msi, goals, liquidity,
-                                safe-to-spend, health, projection, import  (+ *.test.ts)
+    finance/                    MOTOR PURO: money, dates, accounts, transactions, cards, msi, goals, trip,
+                                sts, health, alerts, import  (+ *.test.ts)
+    import/                     lectura de archivos (CSV, XLSX) y escritura de CSV; corre en el navegador
     db/                         clientes Supabase (server/browser), queries tipadas, mappers BD→motor
     validation/                 esquemas Zod
 supabase/
@@ -58,13 +62,13 @@ Todas las tablas llevan `id uuid`, `household_id`, `created_at`, `updated_at`. M
 | `households` | name, base_currency (MXN), settings jsonb (colchón, horizonte StS, % contingencia) |
 | `household_members` | user_id → auth.users, display_name, role (`owner`/`member`) |
 | `household_invites` | email, token_hash, expires_at, accepted_at |
-| `institutions` | *(H5, con importación CSV)* nombre y csv_mapping jsonb. En H2 la institución es texto libre en `accounts` |
+| ~~`institutions`~~ | No hace falta: la institución es texto libre en `accounts` y el mapeo de columnas se recuerda por cuenta (último `import_batches.mapping`) |
 | `accounts` | owner_member_id, visibility (`shared`/`private`), name, institution_id, type (`checking`,`savings`,`cash`,`investment`,`credit_card`,`loan`,`asset`,`other_liability`), currency (solo MXN hasta H4), is_liquid, opening_balance, opening_date, annual_yield_bp, archived_at |
 | `credit_card_details` | account_id (PK, 1:1 con cuenta `credit_card`), last4 (char(4), solo dígitos), credit_limit, statement_day, payment_due_days, annual_fee, annual_fee_month, interest_rate_bp, benefits. Solo el dueño de la cuenta escribe |
 | `card_statements` | account_id, closing_date (único por tarjeta), due_date, statement_balance, no_interest_payment, minimum_payment (≤ PNGI) |
 | `categories` | parent_id, name, kind (`income`/`expense`), nature (`essential`/`discretionary`/`extraordinary`), icon, color |
 | ~~`merchant_rules`~~ | No hace falta: la categoría se sugiere a partir del historial de movimientos (`categorize.ts`) |
-| `transactions` | account_id, member_id, date, amount (>0), type (`income`,`expense`,`transfer_out`,`transfer_in`,`adjustment`), category_id, merchant, description, transfer_id (liga las 2 patas), installment_plan_id, goal_id, is_refund, status (`posted`/`pending`), import_batch_id, dedup_hash |
+| `transactions` | account_id, member_id, date, amount (>0), type (`income`,`expense`,`transfer_out`,`transfer_in`,`adjustment`), category_id, merchant, description, transfer_id (liga las 2 patas), installment_plan_id, goal_id, is_refund, status (`posted`/`pending`), import_batch_id, dedup_hash (sha256 de cuenta·fecha·monto·descripción normalizada) |
 | `installment_plans` | card_account_id, purchase_transaction_id (único; null = MSI previo al saldo inicial; borrar el gasto borra el plan), merchant, concept, original_amount, purchase_date, months (1–48), first_closing_date, closed_at (liquidación anticipada). Trigger valida tarjeta y que el gasto coincida; otro trigger protege el monto del gasto |
 | `recurring_rules` | account_id, member_id, type (income/expense), amount, category_id, frequency (`weekly`,`biweekly`,`semimonthly`,`monthly`,`yearly`), anchor_day(s), start/end, certainty (`confirmed`/`expected`) |
 | `planned_items` | eventos únicos: bono, aguinaldo, pago a proveedor; date, amount, type, certainty, goal_id |
@@ -76,7 +80,7 @@ Todas las tablas llevan `id uuid`, `household_id`, `created_at`, `updated_at`. M
 | `trip_payments` | trip_item_id, transaction_id (único; borrar el gasto borra el pago y su liberación), date, amount (moneda de la partida), amount_mxn. Se crean con `pay_trip_item` |
 | `fx_rates` | household_id, currency, date (único), rate (MXN por unidad, 8 decimales), source. Capturados por el usuario |
 | `budgets` | member_id, category_id, month, amount |
-| `import_batches` / `import_rows` | archivo, cuenta, mapeo, estado; filas en staging con sugerencias |
+| `import_batches` | account_id, member_id, file_name, mapping jsonb, row_count, conversions jsonb (para deshacer). Solo lectura directa; se crean con `import_transactions` y se borran con `undo_import_batch`. Sin tabla de staging: la revisión vive en el navegador |
 | ~~`net_worth_snapshots`~~ | No hace falta: el patrimonio a cualquier fecha se deriva de saldos iniciales + movimientos (`netWorthHistory`) |
 
 ### RLS

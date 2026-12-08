@@ -58,7 +58,7 @@ await a.waitForURL(/bienvenida/);
 await a.fill("#displayName", "Ana");
 await a.fill("#householdName", "Casa H3");
 await a.click("button[type=submit]");
-await a.waitForURL(/inicio/);
+await a.waitForURL(/primeros-pasos/);
 
 // Cuentas
 await a.goto(`${BASE}/cuentas/nueva`);
@@ -180,7 +180,7 @@ log("simulador: 12 MSI vs 5 % descuento con 10 % de rendimiento → MSI +50");
 
 // Inicio: próximo pago
 await a.goto(`${BASE}/inicio`);
-await expectText(a, "Próximo pago: $100.00 de Amex");
+await expectText(a, "Pagar Amex ·", "$100.00");
 await a.screenshot({ path: `${SHOTS}/h3-inicio-movil.png`, fullPage: true });
 
 // Escritorio

@@ -55,6 +55,7 @@ export async function updateSettings(_: FormState, formData: FormData): Promise<
   const settings = {
     ...ctx.household.settings,
     buffer_cents: parsed.data.buffer,
+    settings_reviewed: true,
     sts_horizon_days: parsed.data.horizonDays,
     fx_contingency_bp: Math.round(parsed.data.contingency * 100),
   };

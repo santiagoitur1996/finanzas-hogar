@@ -32,7 +32,7 @@ await a.waitForURL(/bienvenida/);
 await a.fill("#displayName", "Ana");
 await a.fill("#householdName", "Casa H2");
 await a.click("button[type=submit]");
-await a.waitForURL(/inicio/);
+await a.waitForURL(/primeros-pasos/);
 log("hogar creado");
 
 // Cuentas
@@ -183,7 +183,7 @@ await b.click("button[type=submit]");
 await b.waitForURL(/invitacion/);
 await b.fill("#displayName", "Beto");
 await b.getByRole("button", { name: "Unirme al hogar" }).click();
-await b.waitForURL(/inicio/);
+await b.waitForURL(/primeros-pasos/);
 await b.goto(`${BASE}/cuentas?vista=hogar`);
 await expectText(b, "Aún no tienes cuentas");
 log("la pareja no ve las cuentas privadas de Ana");

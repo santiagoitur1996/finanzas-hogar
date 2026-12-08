@@ -13,9 +13,9 @@ import { ActionForm } from "@/components/action-form";
 
 type Cat = { id: string; name: string; parentId: string | null; kind: "income" | "expense" };
 
-export function RecurringForm({ accounts, categories, today }: { accounts: { id: string; name: string }[]; categories: Cat[]; today: string }) {
+export function RecurringForm({ accounts, categories, today, defaultType = "income" }: { accounts: { id: string; name: string }[]; categories: Cat[]; today: string; defaultType?: "income" | "expense" }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createRecurring, {});
-  const [type, setType] = useState<"income" | "expense">((state.data?.type as "income" | "expense") || "income");
+  const [type, setType] = useState<"income" | "expense">((state.data?.type as "income" | "expense") || defaultType);
   const [frequency, setFrequency] = useState<Frequency>((state.data?.frequency as Frequency) || (type === "income" ? "semimonthly" : "monthly"));
   const [certainty, setCertainty] = useState<"confirmed" | "expected">((state.data?.certainty as "confirmed" | "expected") || "confirmed");
   const ofKind = categories.filter((c) => c.kind === type);

@@ -52,7 +52,7 @@ export async function createHousehold(_: FormState, formData: FormData): Promise
     p_display_name: parsed.data.displayName,
   });
   if (error) return { message: dbErrorMessage(error), data: raw };
-  redirect("/inicio");
+  redirect("/primeros-pasos");
 }
 
 export async function acceptInvite(_: FormState, formData: FormData): Promise<FormState> {
@@ -63,5 +63,5 @@ export async function acceptInvite(_: FormState, formData: FormData): Promise<Fo
   const supabase = await createClient();
   const { error } = await supabase.rpc("accept_household_invite", { p_token: raw.token, p_display_name: name.data });
   if (error) return { message: dbErrorMessage(error), data: raw };
-  redirect("/inicio");
+  redirect("/primeros-pasos");
 }

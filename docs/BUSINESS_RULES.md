@@ -204,6 +204,19 @@ fecha_estimada  = hoy + pendiente / ritmo_real     (si ritmo_real ≤ 0 → "sin
 
 Interpolación lineal entre extremos. La pantalla muestra cada componente, su valor y cuántos puntos aporta.
 
+- Componente sin datos (p. ej. sin tarjetas configuradas): se muestra "Sin datos" y el puntaje se reescala sobre los
+  pesos medibles. Con menos de **50 de 100** puntos medibles no se publica puntaje ("Datos insuficientes").
+- Tasa de ahorro: (ingresos − gastos) / ingresos de los 3 meses completos anteriores; si en ellos no hay ingresos,
+  el mes en curso (se indica en pantalla). Lo apartado a metas no es gasto, así que ya cuenta como ahorro.
+- Gasto esencial mensual = el mayor entre el promedio de gasto esencial de esa ventana y los gastos fijos (conservador).
+- Ingreso comprometido = (gastos fijos mensualizados + MSI del mes) / ingresos fijos confirmados.
+- Niveles: 80–100 sólida · 60–79 estable · 40–59 frágil · 0–39 en riesgo.
+
+### Alertas (urgente > atención > aviso)
+Déficit de StS (urgente) · tarjetas (pago vencido, ≤ 5 días, utilización ≥ 50 %, anualidad) · luna de miel: primer
+pago no cubierto por el apartado a ≤ 30 días (urgente) o ≤ 60 días (atención), costo proyectado arriba del tope ·
+metas con riesgo alto (atención) o medio (aviso) · ingreso comprometido ≥ 60 % (≥ 80 % urgente) · sin ingreso confirmado.
+
 ## 10. Importación y conciliación
 
 - Hash de deduplicación: `sha256(cuenta | fecha | monto | descripción normalizada)`; coincidencias exactas se marcan
@@ -211,3 +224,12 @@ Interpolación lineal entre extremos. La pantalla muestra cada componente, su va
 - Detección de transferencias: un cargo en cuenta A y un abono del mismo monto en cuenta B propia en ±2 días
   → se proponen como transferencia (incluidos pagos de tarjeta).
 - Conciliación: el usuario captura el saldo del banco a una fecha; la diferencia se registra como `adjustment`.
+- Formatos: montos "$1,234.56", "1.234,56", "(1,234.56)", "1,234.56-"; fechas d/m/a (por defecto en México), m/d/a,
+  a-m-d, "8-dic-26", número de serie de Excel. Cargos y abonos en columnas separadas o una columna con signo
+  (opción "los cargos vienen en positivo" para tarjetas). Archivos UTF-8 o Windows-1252.
+- Cada movimiento existente empareja con una sola fila (dos cafés iguales el mismo día no se confunden).
+  Duplicados exactos y posibles vienen sin marcar; los ajustes de conciliación no cuentan como coincidencia.
+- Traspaso detectado: el movimiento de la otra cuenta (ingreso o gasto, no MSI ni pago de la luna de miel) se convierte
+  en la otra pata; deshacer la importación lo regresa a su tipo y categoría originales.
+- Filas anteriores al saldo inicial de la cuenta no se importan: ya están incluidas en él.
+- Categoría sugerida por historial (§2, categorización automática), solo del tipo correcto (ingreso/gasto).

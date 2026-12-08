@@ -6,6 +6,8 @@ import {
   Landmark,
   Layers,
   Menu,
+  HeartPulse,
+  Upload,
   Plane,
   Settings,
   Target,
@@ -24,6 +26,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/metas", label: "Metas", icon: Target },
   { href: "/luna-de-miel", label: "Luna de miel", icon: Plane },
   { href: "/calendario", label: "Calendario", icon: CalendarDays },
+  { href: "/salud", label: "Salud financiera", icon: HeartPulse },
+  { href: "/importar", label: "Importar", icon: Upload },
   { href: "/ajustes", label: "Ajustes", icon: Settings },
 ];
 

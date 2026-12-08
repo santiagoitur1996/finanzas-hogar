@@ -47,7 +47,7 @@ await a.waitForURL(/bienvenida/);
 await a.fill("#displayName", "Ana");
 await a.fill("#householdName", "Casa H4");
 await a.click("button[type=submit]");
-await a.waitForURL(/inicio/);
+await a.waitForURL(/primeros-pasos/);
 
 async function account(type, name, balance) {
   await a.goto(`${BASE}/cuentas/nueva`);
@@ -164,7 +164,7 @@ log("no se paga desde el apartado más de lo apartado");
 
 // Inicio: Safe to Spend y desglose de liquidez
 await a.goto(`${BASE}/inicio`);
-await expectText(a, "¿Cuánto puedo gastar?", "$87,000.00", "$29,000.00/día", "$220,000.00", "Comprometido hasta el próximo ingreso\n$15,000.00", "Apartado a metas\n$110,000.00", "Libre disposición\n$95,000.00", "Riesgo");
+await expectText(a, "¿Cuánto puedo gastar?", "$87,000.00", "Hoy puedes gastar\n\n$29,000.00", "Hasta el ", "$220,000.00", "Comprometido hasta el próximo ingreso\n$15,000.00", "Apartado a metas\n$110,000.00", "Libre disposición\n$95,000.00", "Riesgo");
 log("StS 87,000 · 29,000/día · liquidez 220,000 = 15,000 comprometido + 110,000 apartado + 95,000 libre");
 await a.screenshot({ path: `${SHOTS}/h4-inicio-movil.png`, fullPage: true });
 

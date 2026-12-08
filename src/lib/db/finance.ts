@@ -46,6 +46,8 @@ export type Transaction = {
   description: string | null;
   transferId: string | null;
   recurringRuleId: string | null;
+  importBatchId: string | null;
+  dedupHash: string | null;
 };
 
 export type Recurring = RecurringRule & {
@@ -101,7 +103,7 @@ export const getCategories = cache(async (): Promise<Category[]> => {
   }));
 });
 
-const TXN_COLUMNS = "id, account_id, member_id, date, amount, type, category_id, merchant, description, transfer_id, recurring_rule_id";
+const TXN_COLUMNS = "id, account_id, member_id, date, amount, type, category_id, merchant, description, transfer_id, recurring_rule_id, import_batch_id, dedup_hash";
 
 type TxnRow = {
   id: string;
@@ -115,6 +117,8 @@ type TxnRow = {
   description: string | null;
   transfer_id: string | null;
   recurring_rule_id: string | null;
+  import_batch_id: string | null;
+  dedup_hash: string | null;
 };
 
 function toTxn(r: TxnRow): Transaction {
@@ -130,6 +134,8 @@ function toTxn(r: TxnRow): Transaction {
     description: r.description,
     transferId: r.transfer_id,
     recurringRuleId: r.recurring_rule_id,
+    importBatchId: r.import_batch_id,
+    dedupHash: r.dedup_hash,
   };
 }
 

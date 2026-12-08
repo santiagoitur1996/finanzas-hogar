@@ -8,6 +8,6 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
-    coverage: { include: ["src/lib/finance/**"], reporter: ["text"] },
+    coverage: { include: ["src/lib/finance/**", "src/lib/import/**"], reporter: ["text"] },
   },
 });

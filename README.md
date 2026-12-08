@@ -3,7 +3,7 @@
 Centro de control financiero y asesor de ahorro para una pareja: liquidez real, tarjetas, meses sin intereses,
 Safe to Spend y metas (luna de miel 2027). Diseño y reglas en [`docs/`](docs/).
 
-**Estado:** H1 (cimientos), H2 (cuentas y movimientos), H3 (tarjetas y MSI) y H4 (metas, luna de miel y Safe to Spend) terminados. Ver [`docs/PROGRESS.md`](docs/PROGRESS.md).
+**Estado:** H1 (cimientos), H2 (cuentas y movimientos), H3 (tarjetas y MSI), H4 (metas, luna de miel y Safe to Spend) y H5 (dashboard, salud, alertas, importación y exportación) terminados. Ver [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Requisitos
 Node.js 22+, Docker (para Supabase local).

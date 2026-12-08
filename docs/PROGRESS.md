@@ -1,5 +1,40 @@
 # Registro de avances y decisiones
 
+## 2026-12-08 · H5 Dashboard, salud, alertas, importación y exportación ✅
+**Entregado**
+- Migración `20261208000005`: `import_batches` (cuenta, archivo, mapeo usado, conversiones para deshacer; solo
+  lectura directa), `transactions.import_batch_id` y `dedup_hash` (sha256). Funciones `import_transactions`
+  (todo o nada; crea traspasos o convierte el movimiento de la otra cuenta en su contrapartida) y `undo_import_batch`
+  (solo quien importó; regresa las conversiones a su estado original). RLS con prueba.
+- Motor: `health.ts` (5 componentes, interpolación lineal, reescala sin inventar valores, mínimo 50 puntos medibles),
+  `alerts.ts` (déficit, tarjetas, pagos de la luna de miel no cubiertos a ≤ 60 días, costo arriba del tope, metas en
+  riesgo, ingreso comprometido ≥ 60 %, sin ingreso), `import.ts` (montos y fechas en formatos mexicanos, detección de
+  encabezados y columnas, duplicados exactos/posibles, traspasos ±2 días) y `src/lib/import/table.ts` (CSV con detección
+  de separador y Windows-1252, XLSX con `fflate`, CSV de salida protegido contra fórmulas).
+- Pantallas: Inicio con las 5 preguntas en el orden de UX (Safe to Spend hoy/semana/hasta la quincena, meta con
+  "vas $X adelante/atrás", barra apilada de Mi dinero, Debo con próximos pagos y MSI del mes, Ahorro vs mes anterior),
+  salud financiera, alertas (urgentes arriba, 3 más y "Ver todas"), tendencia de 6 meses y patrimonio. Páginas
+  Salud financiera (metodología y fuentes), Alertas, Importar (archivo → columnas → revisión → confirmar → conciliar,
+  historial con deshacer) y Primeros pasos (9 pasos detectados con datos reales; los opcionales se pueden saltar).
+  Exportación JSON (respaldo completo) y CSV de movimientos desde Ajustes.
+- Al crear o unirse a un hogar se llega a Primeros pasos.
+
+**Verificación**
+- 238 pruebas Vitest (motor + validación + RLS). Formatos de monto/fecha, XLSX real y deduplicación con casos a mano.
+- E2E `e2e/h5.mjs`: CSV Windows-1252 con cargos/abonos y fila de total (saldo 31,914.50); reimportar = 3 duplicados;
+  XLSX de tarjeta con fecha serial de Excel y signo invertido → pago emparejado como traspaso (ahorro del mes 23,714.50);
+  deshacer (21,914.50); salud sin puntaje con 25 de 100 puntos medibles; exportación CSV/JSON. `h1`–`h4` en verde.
+
+**Decisiones**
+- El archivo se lee en el navegador; al servidor solo llegan filas normalizadas (nunca el archivo).
+- El mapeo se recuerda por cuenta (último lote), no por institución: no hizo falta la tabla `institutions`.
+- Filas anteriores al saldo inicial de la cuenta no se importan (ya están incluidas en él), igual que en la captura.
+- Fechas ambiguas (todas ≤ 12) se leen día/mes/año; la vista previa las muestra y el usuario puede cambiar el formato.
+- Salud financiera: tasa de ahorro sobre los 3 meses completos anteriores (si no hay ingresos en ellos, el mes en curso,
+  y se indica); gasto esencial = mayor entre su promedio y los gastos fijos (conservador). Sin puntaje con < 50 de
+  100 puntos medibles: un "100 Sólida" con un solo componente sería engañoso.
+- Primeros pasos: el paso del colchón se completa al guardar Ajustes (los valores por defecto no cuentan como revisados).
+
 ## 2026-12-08 · H4 Metas, luna de miel y Safe to Spend ✅
 **Entregado**
 - Migración `20261208000004`: `goals` (compartida o personal), `goal_allocations` (apartar/liberar; nunca en pasivos;
@@ -124,10 +159,11 @@ centavo, se ajusta la regla del ciclo de ese banco.
   visibilidad por cuenta (compartida/privada), StS por persona, lentes de gasto, fórmula StS, costos y nombre provisional.
 - Entrevista financiera enviada (pendiente de respuestas; los datos irán al onboarding, nunca al repo).
 
-## Siguiente: H5 · Dashboard e importación
-Dashboard de 5 preguntas completo, alertas, salud financiera, importación CSV/XLSX con revisión y deduplicación,
-exportación y onboarding guiado.
+## Siguiente: H6 · Producción del MVP
+PWA instalable, revisión de accesibilidad y modo oscuro, endurecimiento, despliegue en Vercel + Supabase en la nube
+(requiere tus cuentas) y uso diario real por ambos.
 
 ## Pendientes del usuario
 - Respuestas de la entrevista (MSI y estados de cuenta reales = prueba de aceptación de H3).
+- Un CSV/XLSX real de cada banco para confirmar el mapeo (se usa en tu navegador; no va al repositorio).
 - Partidas reales de la luna de miel (cotizaciones, monedas y fechas de pago) para validar el costo proyectado.

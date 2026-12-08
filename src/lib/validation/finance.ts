@@ -298,3 +298,48 @@ export const settingsSchema = z.object({
   horizonDays: z.coerce.number().int().min(14, "Entre 14 y 120 días.").max(120, "Entre 14 y 120 días."),
   contingency: z.coerce.number().min(0, "Entre 0 y 30 %.").max(30, "Entre 0 y 30 %."),
 });
+
+// ---------------------------------------------------------------------------
+// Importación (H5): el navegador manda filas ya normalizadas; aquí se validan de nuevo.
+// ---------------------------------------------------------------------------
+const col = z.number().int().min(0).max(200);
+export const importMappingSchema = z.object({
+  headerRow: z.number().int().min(0).max(1000).nullable(),
+  date: col,
+  description: col,
+  amount: col.nullable(),
+  debit: col.nullable(),
+  credit: col.nullable(),
+  dateOrder: z.enum(["dmy", "mdy", "ymd"]),
+  invertSign: z.boolean(),
+});
+
+const importedRow = z.object({
+  line: z.number().int().min(1),
+  date: isoDate,
+  amount: z.number().int().refine((v) => v !== 0 && Math.abs(v) < 1e14, "Monto inválido."),
+  description: z.string().max(200),
+});
+
+export const importAnalyzeSchema = z.object({
+  accountId: uuid,
+  rows: z.array(importedRow).min(1, "El archivo no tiene movimientos reconocibles.").max(5000, "Máximo 5,000 movimientos por importación."),
+});
+
+export const importConfirmSchema = z.object({
+  accountId: uuid,
+  fileName: z.string().trim().min(1).max(120),
+  mapping: importMappingSchema,
+  rows: z
+    .array(
+      importedRow.extend({
+        kind: z.enum(["income", "expense", "transfer"]),
+        categoryId: z.string().uuid().nullable(),
+        counterpartAccountId: z.string().uuid().nullable(),
+        counterpartTxnId: z.string().uuid().nullable(),
+        hash: z.string().regex(/^[0-9a-f]{64}$/),
+      }),
+    )
+    .min(1, "Selecciona al menos un movimiento.")
+    .max(5000),
+});

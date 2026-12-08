@@ -112,6 +112,28 @@ export default async function SettingsPage() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Tus datos</CardTitle>
+          <p className="text-sm text-muted-foreground">Respaldo y portabilidad: descarga todo lo que puedes ver. Las cuentas privadas de tu pareja no se incluyen.</p>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <a href="/exportar?formato=json" download>
+              Respaldo completo (JSON)
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <a href="/exportar?formato=csv" download>
+              Movimientos (CSV para Excel)
+            </a>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/importar">Importar estado de cuenta</Link>
+          </Button>
+        </CardContent>
+      </Card>
+
       <form action={signOut}>
         <Button variant="outline" type="submit" className="w-full sm:w-auto">
           <LogOut /> Cerrar sesión

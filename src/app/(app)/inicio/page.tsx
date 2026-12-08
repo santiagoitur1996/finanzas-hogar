@@ -1,69 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, Circle } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { AlertList } from "@/components/alert-list";
 import { NetWorthChart } from "@/components/charts/net-worth-chart";
+import { TrendChart } from "@/components/charts/trend-chart";
+import { RiskBadge, ProgressBar } from "@/components/goal-summary";
+import { HealthBreakdown, HealthHeadline } from "@/components/health-summary";
 import { Money } from "@/components/money";
+import { MoneyBar } from "@/components/money-bar";
 import { ScopeToggle } from "@/components/scope-toggle";
 import { TransactionList } from "@/components/transaction-list";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireHousehold } from "@/lib/auth";
-import { getCardViews } from "@/lib/db/cards";
-import { getCashflow } from "@/lib/db/cashflow";
-import { getGoalViews } from "@/lib/db/goals";
-import { RiskBadge, ProgressBar } from "@/components/goal-summary";
-import { accountsInScope, getAccounts, getAllTransactions, getCategories, getRecurring, parseScope } from "@/lib/db/finance";
-import { balanceSheet, netWorthHistory } from "@/lib/finance/accounts";
-import { addMonths, daysInMonth, todayIso } from "@/lib/finance/dates";
-import { summarize } from "@/lib/finance/transactions";
+import { getDashboard, goalHref } from "@/lib/db/dashboard";
+import { parseScope } from "@/lib/db/finance";
+import { getOnboarding } from "@/lib/db/onboarding";
 import { longDate, percentFromBp, shortDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Inicio" };
 
-function monthRange(date: string) {
-  const [y, m] = date.split("-").map(Number);
-  return { from: `${date.slice(0, 7)}-01`, to: `${date.slice(0, 7)}-${String(daysInMonth(y, m)).padStart(2, "0")}` };
-}
+const rate = (bp: number | null) => (bp === null ? "—" : `${(bp / 100).toFixed(1)} %`);
 
 export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
-  const ctx = await requireHousehold();
   const scope = parseScope((await searchParams).vista);
-  const [allAccounts, txns, categories, rules, cards, cash, goalViews] = await Promise.all([getAccounts(), getAllTransactions(), getCategories(), getRecurring(), getCardViews(), getCashflow(scope), getGoalViews()]);
-  const accounts = accountsInScope(allAccounts, scope, ctx).filter((a) => !a.archived);
-  const ids = new Set(accounts.map((a) => a.id));
-  const scopedTxns = txns.filter((t) => ids.has(t.accountId));
-  const today = todayIso();
-
-  const sheet = balanceSheet(accounts, scopedTxns);
+  const [d, onboarding] = await Promise.all([getDashboard(scope), getOnboarding()]);
+  const { ctx, cash, sheet, mainGoal, debt, savings, health, alerts } = d;
   const { sts, liquidity, actions } = cash;
-  const mainGoal = goalViews.filter((g) => !g.goal.archived).sort((a, b) => a.goal.priority - b.goal.priority || a.goal.deadline.localeCompare(b.goal.deadline))[0];
-  const scopedCards = cards.filter((c) => ids.has(c.account.id));
-  const alerts = scopedCards.flatMap((c) => c.alerts);
-  const nextCardPayment = scopedCards
-    .filter((c) => c.status && c.status.current.remaining > 0)
-    .map((c) => ({ name: c.account.name, amount: c.status!.current.remaining, due: c.status!.current.dueDate }))
-    .sort((a, b) => a.due.localeCompare(b.due))[0];
-  const thisMonth = summarize(scopedTxns, categories, monthRange(today));
-  const lastMonthDate = addMonths(today, -1);
-  const lastMonth = summarize(scopedTxns, categories, monthRange(lastMonthDate));
-
-  const firstOpening = accounts.map((a) => a.openingDate).sort()[0];
-  const history = firstOpening
-    ? netWorthHistory(accounts, scopedTxns, today, 12).filter((p) => p.month >= firstOpening.slice(0, 7))
-    : [];
-
   const hasPartner = ctx.members.length >= 2;
-  const steps = [
-    { label: "Crear tu hogar", done: true },
-    { label: "Invitar a tu pareja", done: hasPartner, href: "/ajustes" },
-    { label: "Registrar cuentas y saldos", done: allAccounts.some((a) => a.isMine), href: "/cuentas/nueva" },
-    { label: "Registrar tu nómina y gastos fijos", done: rules.length > 0, href: "/movimientos/recurrentes/nueva" },
-    ...(allAccounts.some((a) => a.type === "credit_card")
-      ? [{ label: "Configurar corte y límite de tus tarjetas", done: cards.filter((c) => c.account.isMine).every((c) => c.details), href: "/tarjetas" }]
-      : []),
-    { label: "Configurar la meta de luna de miel", done: goalViews.some((g) => g.goal.type === "honeymoon"), href: "/luna-de-miel" },
-  ];
-  const setupDone = steps.every((s) => s.done);
+  const critical = alerts.filter((a) => a.level === "critical");
+  const others = alerts.filter((a) => a.level !== "critical");
 
   return (
     <div className="grid gap-6">
@@ -75,30 +39,7 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
         <ScopeToggle scope={scope} basePath="/inicio" hasPartner={hasPartner} />
       </header>
 
-      <AlertList alerts={alerts} />
-
-      {actions.length > 0 && (
-        <Card className="border-red-500/40">
-          <CardHeader>
-            <CardTitle>Cómo cubrir el déficit</CardTitle>
-            <p className="text-sm text-muted-foreground">Sugerencias ordenadas de la meta menos prioritaria a la más prioritaria. Nada se mueve sin ti.</p>
-          </CardHeader>
-          <CardContent>
-            <ol className="grid list-decimal gap-1 pl-5 text-sm">
-              {actions.map((a) => (
-                <li key={a.text}>
-                  {a.text}
-                  {a.impact > 0 && (
-                    <span className="text-muted-foreground">
-                      {" "}· libera hasta <Money cents={a.impact} />
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </CardContent>
-        </Card>
-      )}
+      <AlertList alerts={critical} />
 
       <section aria-label="Las cinco preguntas" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Card>
@@ -108,23 +49,34 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
           <CardContent>
             {sts.sts >= 0 ? (
               <>
-                <Money cents={sts.sts} className="text-2xl font-semibold" />
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {sts.nextIncomeDate ? `Hasta tu próximo ingreso (${shortDate(sts.nextIncomeDate)})` : `En los próximos ${cash.settings.horizonDays} días`} ·{" "}
-                  <Money cents={sts.daily} />/día · <Money cents={sts.weekly} />/semana
-                </p>
+                <p className="text-sm text-muted-foreground">Hoy puedes gastar</p>
+                <Money cents={sts.daily} className="text-3xl font-semibold" />
+                <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
+                  <div>
+                    <dt className="text-muted-foreground">Esta semana</dt>
+                    <dd>
+                      <Money cents={sts.weekly} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">{sts.nextIncomeDate ? `Hasta el ${shortDate(sts.nextIncomeDate)}` : `Próximos ${cash.settings.horizonDays} días`}</dt>
+                    <dd>
+                      <Money cents={sts.sts} />
+                    </dd>
+                  </div>
+                </dl>
               </>
             ) : (
               <>
-                <Money cents={sts.sts} className="text-2xl font-semibold text-red-700 dark:text-red-400" />
+                <Money cents={sts.sts} className="text-3xl font-semibold text-red-700 dark:text-red-400" />
                 <p className="mt-1 text-sm text-red-700 dark:text-red-400">
                   Déficit: el {shortDate(sts.minDate)} tu saldo libre quedaría en <Money cents={sts.minBalance} /> (colchón <Money cents={cash.settings.bufferCents} />).
                 </p>
               </>
             )}
             {!cash.hasIncome && (
-              <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
-                Sin ingresos confirmados registrados: el cálculo solo usa tu saldo actual.{" "}
+              <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+                Sin ingresos confirmados: el cálculo solo usa tu saldo actual.{" "}
                 <Link href="/movimientos/recurrentes/nueva" className="underline underline-offset-4">
                   Registrar nómina
                 </Link>
@@ -155,13 +107,16 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
                   expectedBp={Math.round((mainGoal.progress.expectedToday * 10_000) / mainGoal.goal.targetAmount)}
                   label={`Avance de ${mainGoal.goal.name}`}
                 />
+                <p className="text-sm text-muted-foreground">
+                  Vas <Money cents={Math.abs(mainGoal.progress.deviation)} /> {mainGoal.progress.deviation >= 0 ? "adelante" : "atrás"} del plan
+                </p>
                 <RiskBadge progress={mainGoal.progress} />
                 {mainGoal.progress.pendingOwn > 0 && (
                   <p className="text-sm text-muted-foreground">
                     Necesitas <Money cents={mainGoal.progress.requiredMonthly} />/mes hasta el {longDate(mainGoal.goal.deadline)}
                   </p>
                 )}
-                <Link href={mainGoal.goal.type === "honeymoon" ? "/luna-de-miel" : `/metas/${mainGoal.goal.id}`} className="text-xs underline underline-offset-4">
+                <Link href={goalHref(mainGoal.goal)} className="text-xs underline underline-offset-4">
                   Ver detalle
                 </Link>
               </>
@@ -180,26 +135,14 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
           <CardHeader>
             <CardTitle>¿Cuánto dinero tengo?</CardTitle>
           </CardHeader>
-          <CardContent>
-            <Money cents={liquidity.liquid} className="text-2xl font-semibold" />
-            <p className="mt-1 text-sm text-muted-foreground">
-              Líquido hoy · Patrimonio neto <Money cents={sheet.netWorth} />
-            </p>
-            <dl className="mt-2 grid gap-0.5 text-xs">
-              {[
-                ["Comprometido hasta el próximo ingreso", liquidity.committed],
-                ["Fondo de emergencia", liquidity.emergency],
-                ["Apartado a metas", liquidity.allocated],
-                ["Libre disposición", liquidity.free],
-              ].map(([label, value]) => (
-                <div key={label as string} className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd>
-                    <Money cents={value as number} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
+          <CardContent className="grid gap-3">
+            <div>
+              <Money cents={liquidity.liquid} className="text-2xl font-semibold" />
+              <p className="text-sm text-muted-foreground">
+                Líquido hoy · Patrimonio neto <Money cents={sheet.netWorth} />
+              </p>
+            </div>
+            <MoneyBar liquidity={liquidity} />
           </CardContent>
         </Card>
 
@@ -207,12 +150,26 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
           <CardHeader>
             <CardTitle>¿Cuánto debo?</CardTitle>
           </CardHeader>
-          <CardContent>
-            <Money cents={sheet.liabilities} className="text-2xl font-semibold" />
-            <p className="mt-1 text-sm text-muted-foreground">Tarjetas (incluye saldo MSI) y préstamos</p>
-            {nextCardPayment && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Próximo pago: <Money cents={nextCardPayment.amount} /> de {nextCardPayment.name} el {shortDate(nextCardPayment.due)}
+          <CardContent className="grid gap-2">
+            <div>
+              <Money cents={debt.total} className="text-2xl font-semibold" />
+              <p className="text-sm text-muted-foreground">Tarjetas (incluye saldo a meses) y préstamos</p>
+            </div>
+            {debt.upcomingCardPayments.length > 0 && (
+              <ul className="grid gap-1 text-sm">
+                {debt.upcomingCardPayments.slice(0, 3).map((p) => (
+                  <li key={p.id} className="flex justify-between gap-2">
+                    <Link href={`/tarjetas/${p.id}`} className="text-muted-foreground hover:underline">
+                      Pagar {p.name} · {shortDate(p.due)}
+                    </Link>
+                    <Money cents={p.amount} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {debt.msiThisMonth > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Mensualidades MSI este mes: <Money cents={debt.msiThisMonth} />
               </p>
             )}
           </CardContent>
@@ -222,41 +179,52 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
           <CardHeader>
             <CardTitle>¿Cuánto estoy ahorrando?</CardTitle>
           </CardHeader>
-          <CardContent>
-            <Money cents={thisMonth.net} className="text-2xl font-semibold" />
-            <p className="mt-1 text-sm text-muted-foreground">
-              Este mes: ingresos <Money cents={thisMonth.income} /> − gastos <Money cents={thisMonth.expense} />
-              {thisMonth.savingsRateBp != null && ` · ${(thisMonth.savingsRateBp / 100).toFixed(1)} %`}
+          <CardContent className="grid gap-1">
+            <p>
+              <Money cents={savings.thisMonth.net} className="text-2xl font-semibold" />{" "}
+              <span className="text-sm text-muted-foreground">· {rate(savings.thisMonth.savingsRateBp)} de tu ingreso</span>
             </p>
-            {lastMonth.income > 0 && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Mes pasado: <Money cents={lastMonth.net} /> ({((lastMonth.savingsRateBp ?? 0) / 100).toFixed(1)} %)
+            <p className="text-sm text-muted-foreground">
+              Este mes: ingresos <Money cents={savings.thisMonth.income} /> − gastos <Money cents={savings.thisMonth.expense} />
+            </p>
+            {savings.lastMonth.income > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Mes pasado: <Money cents={savings.lastMonth.net} /> ({rate(savings.lastMonth.savingsRateBp)})
               </p>
             )}
+            <p className="text-xs text-muted-foreground">Lo apartado a metas no es gasto: cuenta como ahorro.</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Salud financiera</CardTitle>
+            <HealthHeadline health={health} />
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            <HealthBreakdown health={health} compact />
+            <Link href={`/salud?vista=${scope}`} className="text-xs underline underline-offset-4">
+              ¿Cómo se calcula?
+            </Link>
           </CardContent>
         </Card>
       </section>
 
-      {!setupDone && (
-        <Card>
+      {actions.length > 0 && (
+        <Card className="border-red-500/40">
           <CardHeader>
-            <CardTitle>Configura tu centro financiero</CardTitle>
+            <CardTitle>Cómo cubrir el déficit</CardTitle>
+            <p className="text-sm text-muted-foreground">Sugerencias ordenadas de la meta menos prioritaria a la más prioritaria. Nada se mueve sin ti.</p>
           </CardHeader>
           <CardContent>
-            <ol className="grid gap-3">
-              {steps.map((s) => (
-                <li key={s.label} className="flex items-center gap-3 text-sm">
-                  {s.done ? (
-                    <CheckCircle2 className="size-5 text-accent" aria-label="Completado" />
-                  ) : (
-                    <Circle className="size-5 text-muted-foreground" aria-label="Pendiente" />
-                  )}
-                  {!s.done && s.href ? (
-                    <Link href={s.href} className="font-medium underline-offset-4 hover:underline">
-                      {s.label}
-                    </Link>
-                  ) : (
-                    <span className={s.done ? "text-muted-foreground line-through" : ""}>{s.label}</span>
+            <ol className="grid list-decimal gap-1 pl-5 text-sm">
+              {actions.map((a) => (
+                <li key={a.text}>
+                  {a.text}
+                  {a.impact > 0 && (
+                    <span className="text-muted-foreground">
+                      {" "}· libera hasta <Money cents={a.impact} />
+                    </span>
                   )}
                 </li>
               ))}
@@ -265,19 +233,71 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
         </Card>
       )}
 
-      {history.length >= 2 && (
+      {others.length > 0 && (
+        <section className="grid gap-2" aria-label="Alertas">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-medium text-muted-foreground">Alertas</h2>
+            {others.length > 3 && (
+              <Link href={`/alertas?vista=${scope}`} className="text-sm font-medium underline-offset-4 hover:underline">
+                Ver todas ({alerts.length})
+              </Link>
+            )}
+          </div>
+          <AlertList alerts={others.slice(0, 3)} />
+        </section>
+      )}
+
+      {!onboarding.complete && !onboarding.hidden && onboarding.next && (
         <Card>
           <CardHeader>
-            <CardTitle>Patrimonio neto</CardTitle>
-            <Money cents={sheet.netWorth} className="text-xl font-semibold" />
+            <CardTitle>Configura tu centro financiero</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {onboarding.resolved} de {onboarding.total} pasos
+            </p>
           </CardHeader>
-          <CardContent>
-            <NetWorthChart data={history.map((p) => ({ month: p.month, netWorth: p.netWorth }))} />
+          <CardContent className="grid gap-3">
+            <div className="h-2 w-full overflow-hidden rounded bg-muted" aria-hidden>
+              <div className="h-full rounded bg-accent" style={{ width: `${(onboarding.resolved * 100) / onboarding.total}%` }} />
+            </div>
+            <Link href={onboarding.next.href} className="flex items-center justify-between gap-2 rounded-xl border border-border/60 p-3 text-sm hover:bg-muted/50">
+              <span>
+                <span className="block font-medium">Siguiente: {onboarding.next.title}</span>
+                <span className="block text-muted-foreground">{onboarding.next.body}</span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+            <Link href="/primeros-pasos" className="text-xs underline underline-offset-4">
+              Ver todos los pasos
+            </Link>
           </CardContent>
         </Card>
       )}
 
-      {scopedTxns.length > 0 && (
+      <div className="grid gap-3 lg:grid-cols-2">
+        {savings.trend.length >= 2 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Tendencia mensual</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TrendChart data={savings.trend} />
+            </CardContent>
+          </Card>
+        )}
+        {d.history.length >= 2 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Patrimonio neto</CardTitle>
+              <Money cents={sheet.netWorth} className="text-xl font-semibold" />
+            </CardHeader>
+            <CardContent>
+              <NetWorthChart data={d.history.map((p) => ({ month: p.month, netWorth: p.netWorth }))} />
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {d.scopedTxns.length > 0 && (
         <section className="grid gap-2">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-medium text-muted-foreground">Últimos movimientos</h2>
@@ -285,7 +305,7 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
               Ver todos
             </Link>
           </div>
-          <TransactionList txns={scopedTxns.slice(0, 6)} accounts={allAccounts} categories={categories} members={ctx.members} />
+          <TransactionList txns={d.scopedTxns.slice(0, 6)} accounts={d.allAccounts} categories={d.categories} members={ctx.members} />
         </section>
       )}
     </div>
