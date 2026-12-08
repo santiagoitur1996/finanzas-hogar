@@ -9,11 +9,14 @@ import { TransactionList } from "@/components/transaction-list";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireHousehold } from "@/lib/auth";
 import { getCardViews } from "@/lib/db/cards";
+import { getCashflow } from "@/lib/db/cashflow";
+import { getGoalViews } from "@/lib/db/goals";
+import { RiskBadge, ProgressBar } from "@/components/goal-summary";
 import { accountsInScope, getAccounts, getAllTransactions, getCategories, getRecurring, parseScope } from "@/lib/db/finance";
 import { balanceSheet, netWorthHistory } from "@/lib/finance/accounts";
 import { addMonths, daysInMonth, todayIso } from "@/lib/finance/dates";
 import { summarize } from "@/lib/finance/transactions";
-import { shortDate } from "@/lib/format";
+import { longDate, percentFromBp, shortDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Inicio" };
 
@@ -22,30 +25,18 @@ function monthRange(date: string) {
   return { from: `${date.slice(0, 7)}-01`, to: `${date.slice(0, 7)}-${String(daysInMonth(y, m)).padStart(2, "0")}` };
 }
 
-function Pending({ q, need }: { q: string; need: string }) {
-  return (
-    <Card className="border-dashed bg-transparent shadow-none">
-      <CardHeader>
-        <CardTitle>{q}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-2xl font-semibold text-muted-foreground/50 tabular">—</p>
-        <p className="mt-1 text-sm text-muted-foreground">{need}</p>
-      </CardContent>
-    </Card>
-  );
-}
-
 export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
   const ctx = await requireHousehold();
   const scope = parseScope((await searchParams).vista);
-  const [allAccounts, txns, categories, rules, cards] = await Promise.all([getAccounts(), getAllTransactions(), getCategories(), getRecurring(), getCardViews()]);
+  const [allAccounts, txns, categories, rules, cards, cash, goalViews] = await Promise.all([getAccounts(), getAllTransactions(), getCategories(), getRecurring(), getCardViews(), getCashflow(scope), getGoalViews()]);
   const accounts = accountsInScope(allAccounts, scope, ctx).filter((a) => !a.archived);
   const ids = new Set(accounts.map((a) => a.id));
   const scopedTxns = txns.filter((t) => ids.has(t.accountId));
   const today = todayIso();
 
   const sheet = balanceSheet(accounts, scopedTxns);
+  const { sts, liquidity, actions } = cash;
+  const mainGoal = goalViews.filter((g) => !g.goal.archived).sort((a, b) => a.goal.priority - b.goal.priority || a.goal.deadline.localeCompare(b.goal.deadline))[0];
   const scopedCards = cards.filter((c) => ids.has(c.account.id));
   const alerts = scopedCards.flatMap((c) => c.alerts);
   const nextCardPayment = scopedCards
@@ -70,9 +61,9 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
     ...(allAccounts.some((a) => a.type === "credit_card")
       ? [{ label: "Configurar corte y límite de tus tarjetas", done: cards.filter((c) => c.account.isMine).every((c) => c.details), href: "/tarjetas" }]
       : []),
-    { label: "Configurar la meta de luna de miel", done: false, milestone: true },
+    { label: "Configurar la meta de luna de miel", done: goalViews.some((g) => g.goal.type === "honeymoon"), href: "/luna-de-miel" },
   ];
-  const setupDone = steps.filter((s) => !s.milestone).every((s) => s.done);
+  const setupDone = steps.every((s) => s.done);
 
   return (
     <div className="grid gap-6">
@@ -86,20 +77,129 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
 
       <AlertList alerts={alerts} />
 
+      {actions.length > 0 && (
+        <Card className="border-red-500/40">
+          <CardHeader>
+            <CardTitle>Cómo cubrir el déficit</CardTitle>
+            <p className="text-sm text-muted-foreground">Sugerencias ordenadas de la meta menos prioritaria a la más prioritaria. Nada se mueve sin ti.</p>
+          </CardHeader>
+          <CardContent>
+            <ol className="grid list-decimal gap-1 pl-5 text-sm">
+              {actions.map((a) => (
+                <li key={a.text}>
+                  {a.text}
+                  {a.impact > 0 && (
+                    <span className="text-muted-foreground">
+                      {" "}· libera hasta <Money cents={a.impact} />
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </CardContent>
+        </Card>
+      )}
+
       <section aria-label="Las cinco preguntas" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Pending q="¿Cuánto puedo gastar?" need="Safe to Spend llega con tarjetas, MSI y metas (H4)." />
-        <Pending q="¿Voy a llegar a mi meta?" need="Se calcula al configurar la meta de luna de miel (H4)." />
+        <Card>
+          <CardHeader>
+            <CardTitle>¿Cuánto puedo gastar?</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {sts.sts >= 0 ? (
+              <>
+                <Money cents={sts.sts} className="text-2xl font-semibold" />
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {sts.nextIncomeDate ? `Hasta tu próximo ingreso (${shortDate(sts.nextIncomeDate)})` : `En los próximos ${cash.settings.horizonDays} días`} ·{" "}
+                  <Money cents={sts.daily} />/día · <Money cents={sts.weekly} />/semana
+                </p>
+              </>
+            ) : (
+              <>
+                <Money cents={sts.sts} className="text-2xl font-semibold text-red-700 dark:text-red-400" />
+                <p className="mt-1 text-sm text-red-700 dark:text-red-400">
+                  Déficit: el {shortDate(sts.minDate)} tu saldo libre quedaría en <Money cents={sts.minBalance} /> (colchón <Money cents={cash.settings.bufferCents} />).
+                </p>
+              </>
+            )}
+            {!cash.hasIncome && (
+              <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                Sin ingresos confirmados registrados: el cálculo solo usa tu saldo actual.{" "}
+                <Link href="/movimientos/recurrentes/nueva" className="underline underline-offset-4">
+                  Registrar nómina
+                </Link>
+              </p>
+            )}
+            <Link href="/calendario" className="mt-2 inline-block text-xs underline underline-offset-4">
+              Ver pagos que protege
+            </Link>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>¿Voy a llegar a mi meta?</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2">
+            {mainGoal ? (
+              <>
+                <p className="text-sm font-medium">{mainGoal.goal.name}</p>
+                <p>
+                  <Money cents={mainGoal.progress.progress} className="text-2xl font-semibold" />{" "}
+                  <span className="text-sm text-muted-foreground">
+                    de <Money cents={mainGoal.goal.targetAmount} /> · {percentFromBp(mainGoal.progress.progressBp)}
+                  </span>
+                </p>
+                <ProgressBar
+                  bp={mainGoal.progress.progressBp}
+                  expectedBp={Math.round((mainGoal.progress.expectedToday * 10_000) / mainGoal.goal.targetAmount)}
+                  label={`Avance de ${mainGoal.goal.name}`}
+                />
+                <RiskBadge progress={mainGoal.progress} />
+                {mainGoal.progress.pendingOwn > 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    Necesitas <Money cents={mainGoal.progress.requiredMonthly} />/mes hasta el {longDate(mainGoal.goal.deadline)}
+                  </p>
+                )}
+                <Link href={mainGoal.goal.type === "honeymoon" ? "/luna-de-miel" : `/metas/${mainGoal.goal.id}`} className="text-xs underline underline-offset-4">
+                  Ver detalle
+                </Link>
+              </>
+            ) : (
+              <>
+                <p className="text-2xl font-semibold text-muted-foreground/50">—</p>
+                <Link href="/luna-de-miel" className="text-sm underline underline-offset-4">
+                  Configura la meta de luna de miel
+                </Link>
+              </>
+            )}
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>
             <CardTitle>¿Cuánto dinero tengo?</CardTitle>
           </CardHeader>
           <CardContent>
-            <Money cents={sheet.liquid} className="text-2xl font-semibold" />
+            <Money cents={liquidity.liquid} className="text-2xl font-semibold" />
             <p className="mt-1 text-sm text-muted-foreground">
               Líquido hoy · Patrimonio neto <Money cents={sheet.netWorth} />
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">El desglose libre / comprometido / apartado llega con metas y Safe to Spend.</p>
+            <dl className="mt-2 grid gap-0.5 text-xs">
+              {[
+                ["Comprometido hasta el próximo ingreso", liquidity.committed],
+                ["Fondo de emergencia", liquidity.emergency],
+                ["Apartado a metas", liquidity.allocated],
+                ["Libre disposición", liquidity.free],
+              ].map(([label, value]) => (
+                <div key={label as string} className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd>
+                    <Money cents={value as number} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </CardContent>
         </Card>
 
@@ -158,7 +258,6 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
                   ) : (
                     <span className={s.done ? "text-muted-foreground line-through" : ""}>{s.label}</span>
                   )}
-                  {s.milestone && <span className="ml-auto text-xs text-muted-foreground">Pronto</span>}
                 </li>
               ))}
             </ol>

@@ -193,3 +193,108 @@ export const existingMsiSchema = z
 export const payoffSchema = z.object({ planId: uuid, date: isoDate });
 
 export const msiPurchaseSchema = z.object({ months, concept: optionalText(80) });
+
+// ---------------------------------------------------------------------------
+// Metas, luna de miel y ajustes de Safe to Spend (H4)
+// ---------------------------------------------------------------------------
+export const GOAL_TYPE_VALUES = ["honeymoon", "wedding", "emergency", "travel", "purchase", "investment", "other"] as const;
+
+export const goalSchema = z
+  .object({
+    name: z.string().trim().min(1, "Ponle nombre a la meta.").max(60),
+    type: z.enum(GOAL_TYPE_VALUES, "Elige el tipo de meta."),
+    targetAmount: centsField({ positive: true }),
+    startDate: isoDate,
+    deadline: isoDate,
+    priority: z.coerce.number().int().min(1).max(5),
+    isShared: z.boolean(),
+  })
+  .refine((v) => v.deadline > v.startDate, { message: "La fecha límite debe ser posterior al inicio.", path: ["deadline"] });
+
+export const allocationSchema = z.object({
+  goalId: uuid,
+  accountId: uuid,
+  direction: z.enum(["in", "out"]),
+  amount: centsField({ positive: true }),
+  date: isoDate,
+  note: optionalText(120),
+});
+
+export const contributionPlanSchema = z
+  .object({
+    goalId: uuid,
+    accountId: uuid,
+    amount: centsField({ positive: true }),
+    frequency: z.enum(FREQUENCIES),
+    startDate: isoDate,
+    dayOfMonth: z.coerce.number().int().min(1).max(31).nullable(),
+    secondDay: z.coerce.number().int().min(1).max(31).nullable(),
+  })
+  .refine((v) => v.frequency !== "semimonthly" || (v.dayOfMonth && v.secondDay && v.dayOfMonth < v.secondDay), {
+    message: "Indica dos días distintos (ej. 15 y 31).",
+    path: ["secondDay"],
+  });
+
+export const externalContributionSchema = z.object({
+  goalId: uuid,
+  contributorName: z.string().trim().min(1, "¿Quién aporta?").max(60),
+  amount: centsField({ positive: true }),
+  date: isoDate,
+  status: z.enum(["promised", "received"]),
+  note: optionalText(120),
+});
+
+export const TRIP_CURRENCIES = ["MXN", "USD", "EUR", "ZAR", "NAD", "SAR", "TRY", "MUR"] as const;
+
+/** Tipo de cambio MXN por unidad, hasta 8 decimales, como texto (sin flotantes). */
+export const rateField = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(",", "."))
+  .refine((v) => /^\d{1,6}(\.\d{1,8})?$/.test(v) && Number(v) > 0, "Tipo de cambio inválido (ej. 18.25).");
+
+export const tripItemSchema = z
+  .object({
+    goalId: uuid,
+    destination: z.string().trim().min(1, "Indica el destino.").max(60),
+    category: z.enum(["flight", "hotel", "safari", "activity", "transport", "food", "insurance", "visa", "other"]),
+    supplier: optionalText(80),
+    currency: z.enum(TRIP_CURRENCIES),
+    amount: centsField({ positive: true }),
+    fxRate: z.string().trim(),
+    status: z.enum(["estimated", "quoted", "booked", "paid"]),
+    paymentDueDate: z.string().transform((v) => (v === "" ? null : v)).pipe(isoDate.nullable()),
+    cancellationPolicy: optionalText(300),
+    notes: optionalText(300),
+  })
+  .transform((v, ctx) => {
+    if (v.currency === "MXN") return { ...v, fxRate: "1" };
+    const r = rateField.safeParse(v.fxRate);
+    if (!r.success) {
+      ctx.addIssue({ code: "custom", message: "Tipo de cambio inválido (ej. 18.25).", path: ["fxRate"] });
+      return z.NEVER;
+    }
+    return { ...v, fxRate: r.data };
+  });
+
+export const tripPaymentSchema = z.object({
+  itemId: uuid,
+  accountId: uuid,
+  amount: centsField({ positive: true }),
+  amountMxn: z.string(),
+  date: isoDate,
+  fromGoal: z.boolean(),
+});
+
+export const fxRateSchema = z.object({
+  currency: z.enum(["USD", "EUR", "ZAR", "NAD", "SAR", "TRY", "MUR"]),
+  rate: rateField,
+  date: isoDate,
+  source: optionalText(60),
+});
+
+export const settingsSchema = z.object({
+  buffer: centsField({ positive: true, allowZero: true }),
+  horizonDays: z.coerce.number().int().min(14, "Entre 14 y 120 días.").max(120, "Entre 14 y 120 días."),
+  contingency: z.coerce.number().min(0, "Entre 0 y 30 %.").max(30, "Entre 0 y 30 %."),
+});

@@ -8,12 +8,13 @@ import { NativeSelect } from "@/components/ui/select";
 import { Segmented } from "@/components/ui/segmented";
 import type { FormState } from "@/lib/form";
 import { createCategory } from "./actions";
+import { ActionForm } from "@/components/action-form";
 
 export function CategoryForm({ roots }: { roots: { id: string; name: string; kind: "income" | "expense" }[] }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createCategory, {});
   const [kind, setKind] = useState<"income" | "expense">("expense");
   return (
-    <form action={action} className="grid gap-3" key={state.ok ? state.message : "form"}>
+    <ActionForm action={action} state={state} className="grid gap-3" key={state.ok ? state.message : "form"}>
       <input type="hidden" name="kind" value={kind} />
       <Segmented name="kindSel" label="Tipo" value={kind} onChange={setKind} options={[{ value: "expense", label: "Gasto" }, { value: "income", label: "Ingreso" }]} />
       <FormField name="name" label="Nombre" required errors={state.fieldErrors?.name} />
@@ -37,6 +38,6 @@ export function CategoryForm({ roots }: { roots: { id: string; name: string; kin
       )}
       <FormMessage message={state.message} ok={state.ok} />
       <Button type="submit" variant="outline" disabled={pending}>Agregar categoría</Button>
-    </form>
+    </ActionForm>
   );
 }

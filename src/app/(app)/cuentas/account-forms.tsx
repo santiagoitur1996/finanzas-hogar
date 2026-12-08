@@ -9,6 +9,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, DEFAULT_LIQUID, isLiability, type AccountType } from "@/lib/finance/accounts";
 import type { FormState } from "@/lib/form";
 import { createAccount, reconcileAccount, updateAccount } from "./actions";
+import { ActionForm } from "@/components/action-form";
 
 const VISIBILITY = [
   { value: "private" as const, label: "Privada" },
@@ -36,7 +37,7 @@ export function NewAccountForm({ today, hasPartner, defaultType }: { today: stri
   const liability = isLiability(type);
 
   return (
-    <form action={action} className="grid gap-4">
+    <ActionForm action={action} state={state} className="grid gap-4">
       <div className="grid gap-2">
         <Label htmlFor="type">Tipo</Label>
         <NativeSelect id="type" name="type" value={type} onChange={(e) => setType(e.target.value as AccountType)}>
@@ -96,7 +97,7 @@ export function NewAccountForm({ today, hasPartner, defaultType }: { today: stri
           Guardar y agregar otra
         </Button>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -111,7 +112,7 @@ export function EditAccountForm({
   const [visibility, setVisibility] = useState(account.visibility);
   const liability = isLiability(account.type);
   return (
-    <form action={action} className="grid gap-4">
+    <ActionForm action={action} state={state} className="grid gap-4">
       <input type="hidden" name="id" value={account.id} />
       <FormField name="name" label="Nombre" required defaultValue={account.name} errors={state.fieldErrors?.name} />
       <FormField name="institution" label="Institución" defaultValue={account.institution ?? ""} errors={state.fieldErrors?.institution} />
@@ -132,14 +133,14 @@ export function EditAccountForm({
       <Button type="submit" variant="outline" disabled={pending}>
         Guardar cambios
       </Button>
-    </form>
+    </ActionForm>
   );
 }
 
 export function ReconcileForm({ accountId, today, liability }: { accountId: string; today: string; liability: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(reconcileAccount, {});
   return (
-    <form action={action} className="grid gap-3">
+    <ActionForm action={action} state={state} className="grid gap-3">
       <input type="hidden" name="accountId" value={accountId} />
       <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
         <FormField
@@ -157,6 +158,6 @@ export function ReconcileForm({ accountId, today, liability }: { accountId: stri
         </Button>
       </div>
       <FormMessage message={state.message} ok={state.ok} />
-    </form>
+    </ActionForm>
   );
 }

@@ -8,6 +8,7 @@ import { NativeSelect } from "@/components/ui/select";
 import type { FormState } from "@/lib/form";
 import { MSI_MONTHS } from "@/lib/validation/finance";
 import { createExistingMsi, payoffPlan, saveCardDetails, saveStatement } from "./actions";
+import { ActionForm } from "@/components/action-form";
 
 const MONTHS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
@@ -29,7 +30,7 @@ export function CardDetailsForm({ accountId, initial }: { accountId: string; ini
   const d = state.data;
   const e = state.fieldErrors;
   return (
-    <form action={action} className="grid gap-4">
+    <ActionForm action={action} state={state} className="grid gap-4">
       <input type="hidden" name="accountId" value={accountId} />
       <div className="grid gap-3 sm:grid-cols-3">
         <FormField name="creditLimit" label="Límite de crédito" inputMode="decimal" placeholder="0.00" required defaultValue={d?.creditLimit ?? centsText(initial?.creditLimit)} errors={e?.creditLimit} />
@@ -67,7 +68,7 @@ export function CardDetailsForm({ accountId, initial }: { accountId: string; ini
       <Button type="submit" disabled={pending} variant={initial ? "outline" : "default"}>
         {pending ? "Guardando…" : "Guardar datos de la tarjeta"}
       </Button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -76,7 +77,7 @@ export function StatementForm({ accountId, closingDate, dueDate }: { accountId: 
   const d = state.data;
   const e = state.fieldErrors;
   return (
-    <form action={action} className="grid gap-3">
+    <ActionForm action={action} state={state} className="grid gap-3">
       <input type="hidden" name="accountId" value={accountId} />
       <div className="grid gap-3 sm:grid-cols-2">
         <FormField name="closingDate" label="Fecha de corte" type="date" required defaultValue={d?.closingDate ?? closingDate} errors={e?.closingDate} />
@@ -91,7 +92,7 @@ export function StatementForm({ accountId, closingDate, dueDate }: { accountId: 
       <Button type="submit" variant="outline" disabled={pending}>
         {pending ? "Guardando…" : "Guardar estado de cuenta"}
       </Button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -100,7 +101,7 @@ export function ExistingMsiForm({ cards, defaultCardId }: { cards: { id: string;
   const d = state.data;
   const e = state.fieldErrors;
   return (
-    <form action={action} className="grid gap-3">
+    <ActionForm action={action} state={state} className="grid gap-3">
       {cards.length === 1 ? (
         <input type="hidden" name="cardId" value={cards[0].id} />
       ) : (
@@ -147,14 +148,14 @@ export function ExistingMsiForm({ cards, defaultCardId }: { cards: { id: string;
       <Button type="submit" variant="outline" disabled={pending}>
         {pending ? "Guardando…" : "Agregar MSI existente"}
       </Button>
-    </form>
+    </ActionForm>
   );
 }
 
 export function PayoffForm({ planId, today }: { planId: string; today: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(payoffPlan, {});
   return (
-    <form action={action} className="grid gap-2">
+    <ActionForm action={action} state={state} className="grid gap-2">
       <input type="hidden" name="planId" value={planId} />
       <div className="flex flex-wrap items-end gap-2">
         <FormField id={`payoff-${planId}`} name="date" label="Liquidar anticipadamente el" type="date" required defaultValue={state.data?.date ?? today} errors={state.fieldErrors?.date} />
@@ -163,6 +164,6 @@ export function PayoffForm({ planId, today }: { planId: string; today: string })
         </Button>
       </div>
       <FormMessage message={state.message} ok={state.ok} />
-    </form>
+    </ActionForm>
   );
 }

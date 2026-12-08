@@ -122,7 +122,9 @@ Libre disposición     = Liquidez total − Fondo − Apartados − Comprometido
 ```
 
 Patrimonio neto = Σ activos (todas las cuentas de activo, a valor capturado) − Σ pasivos.
-Se guarda una foto (`net_worth_snapshots`) diaria para el historial.
+El historial se deriva de saldos iniciales + movimientos (no se guardan fotos).
+Los apartados reducen la liquidez solo en las cuentas líquidas del alcance; la pareja ve los apartados de metas
+compartidas aunque la cuenta sea privada.
 
 ## 6. Safe to Spend (StS)
 
@@ -134,13 +136,15 @@ Responde "¿cuánto puedo gastar en discrecionales sin dejar de cubrir obligacio
    - (−) Pagos de tarjeta en su fecha límite (PNGI conocido o estimado, incluye compras ya hechas en el ciclo abierto y MSI).
    - (−) Gastos fijos y recurrentes, pagos programados y extraordinarios.
    - (−) Aportaciones planeadas a metas (p. ej. "apartar $X cada quincena para la luna de miel").
+   - Pagos a proveedores de la luna de miel: **informativos** (ya están cubiertos por el apartado restado al inicio).
+   - Mismo día: primero salidas, luego entradas (conservador).
 2. `Colchón` configurable (por defecto $3,000).
 3. **StS total = min(saldo proyectado en cualquier día del horizonte) − colchón.**
    Así una compra de hoy nunca deja sin fondos un pago que llega en tres semanas.
 4. Desgloses:
    - `StS hasta próximo ingreso` = StS total.
    - `StS diario` = StS total / días hasta el próximo ingreso confirmado (mínimo 1).
-   - `StS semanal` = min(StS total, StS diario × 7) − gasto discrecional ya hecho esta semana (modo semanal).
+   - `StS semanal` = min(StS total, StS diario × 7). (No se resta el gasto de la semana: ya redujo el saldo.)
 5. Una compra discrecional con tarjeta reduce el StS inmediatamente (agrega a la obligación del ciclo).
 6. Si StS < 0: se muestra el **déficit**, el día en que ocurre el mínimo y acciones sugeridas, ordenadas por impacto:
    reducir aportación a una meta de menor prioridad, posponer un pago programado, mover dinero de un apartado, etc.
@@ -164,10 +168,14 @@ fecha_estimada  = hoy + pendiente / ritmo_real     (si ritmo_real ≤ 0 → "sin
 
 - **Sin duplicar**: pagar un anticipo desde el apartado mueve el monto de "apartado" a "pagado"; el progreso no cambia.
   Una aportación de la pareja es un apartado con `member_id` de la pareja.
+- Terceros: "recibida" suma al avance (pagada directo a proveedor o no depositada); "prometida" no suma, pero reduce
+  lo que falta ahorrar por cuenta propia. Si el dinero se deposita en tus cuentas: ingreso + apartado.
+- Liberar: nunca más de lo apartado por meta y cuenta. Los apartados no se hacen en tarjetas ni préstamos.
 - **Fecha límite efectiva de la luna de miel** = la más temprana entre la fecha de la meta y la fecha de pago
   de cada partida pendiente (cada partida debe estar cubierta antes de su fecha).
 - **Riesgo de incumplimiento** (bajo/medio/alto):
-  `cobertura = (excedente mensual proyectado disponible para metas, en orden de prioridad) / requerido mensual`.
+  `cobertura = capacidad mensual / requerido mensual`, donde capacidad = aportación periódica planeada (mensualizada)
+  o, si no hay plan, el ritmo real de 90 días.
   ≥ 1.1 bajo · 0.9–1.1 medio · < 0.9 alto. Se muestra la cobertura numérica, no solo la etiqueta.
 - Escenarios (MVP): "ritmo actual", "ritmo requerido" y "+$X/mes" como líneas en la gráfica de la meta.
 
@@ -179,6 +187,10 @@ fecha_estimada  = hoy + pendiente / ritmo_real     (si ritmo_real ≤ 0 → "sin
 - `costo_total_mxn` = Σ partidas convertidas (pagos reales con su TC histórico; pendientes con el TC de referencia vigente)
   + contingencia (% configurable, por defecto 8 % sobre lo no pagado en moneda extranjera).
 - El presupuesto (tope $450,000) y el costo proyectado se muestran juntos; si costo > tope, alerta.
+- Pendiente de una partida en moneda extranjera = (monto − pagado en esa moneda) × TC de referencia más reciente
+  (o el TC de la partida si no hay). Pagado = cargo real en MXN.
+- Puntos de control: por cada fecha de pago, lo acumulado pendiente debe estar cubierto por el apartado; la fecha
+  límite efectiva es la primera fecha no cubierta.
 
 ## 9. Indicador de salud financiera (0–100, metodología visible)
 

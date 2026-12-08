@@ -21,9 +21,9 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/cuentas", label: "Cuentas", icon: Landmark },
   { href: "/tarjetas", label: "Tarjetas", icon: CreditCard },
   { href: "/msi", label: "Meses sin intereses", icon: Layers },
-  { href: "/metas", label: "Metas", icon: Target, milestone: "H4" },
-  { href: "/luna-de-miel", label: "Luna de miel", icon: Plane, milestone: "H4" },
-  { href: "/calendario", label: "Calendario", icon: CalendarDays, milestone: "H4" },
+  { href: "/metas", label: "Metas", icon: Target },
+  { href: "/luna-de-miel", label: "Luna de miel", icon: Plane },
+  { href: "/calendario", label: "Calendario", icon: CalendarDays },
   { href: "/ajustes", label: "Ajustes", icon: Settings },
 ];
 

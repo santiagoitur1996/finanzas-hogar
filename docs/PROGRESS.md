@@ -1,5 +1,44 @@
 # Registro de avances y decisiones
 
+## 2026-12-08 · H4 Metas, luna de miel y Safe to Spend ✅
+**Entregado**
+- Migración `20261208000004`: `goals` (compartida o personal), `goal_allocations` (apartar/liberar; nunca en pasivos;
+  no se libera más de lo apartado por cuenta), `goal_contribution_plans`, `goal_external_contributions`
+  (prometida/recibida), `trip_items` multimoneda, `trip_payments`, `fx_rates` por hogar. Funciones `pay_trip_item`
+  (gasto + pago + liberación del apartado en una sola transacción) y `release_allocation_for_payment`. RLS en todas.
+- Motor: `goals.ts` (avance sin duplicar, requerido, ruta lineal, ritmo real 90 días, cobertura y riesgo, fecha
+  estimada), `trip.ts` (costo real + pendiente al TC de referencia + contingencia, puntos de control por fecha de pago,
+  fecha límite efectiva) y `sts.ts` (flujo día a día, StS, diario/semanal, desglose de liquidez, acciones ante déficit,
+  calendario semanal con semanas pesadas).
+- Pantallas: Metas (lista, nueva, detalle con apartados, aportación periódica, terceros y gráfica real vs ruta),
+  Luna de miel (costo vs tope, pagos a proveedores cubiertos, partidas por destino, pago con o sin cargo al apartado,
+  tipos de cambio de referencia), Calendario (90 días por semana), Inicio con "¿Cuánto puedo gastar?",
+  "¿Voy a llegar a mi meta?" y desglose de liquidez. Ajustes: colchón, horizonte de StS y % de contingencia.
+- Corrección transversal: **los formularios conservan sus selecciones tras un error de validación**
+  (`ActionForm`). React 19 reinicia el `<form action>` al enviarlo y los `<select>` volvían a la primera opción;
+  ahora se envía vía `onSubmit` + transición y el formulario solo se reinicia cuando la acción tiene éxito.
+
+**Verificación**
+- 157 pruebas Vitest (motor + validación + RLS). Escenarios de StS, costo de viaje y metas verificados a mano.
+  RLS: la pareja no ve metas personales ni sus apartados; no se aparta en cuentas ajenas privadas; los apartados
+  automáticos de pagos no se borran a mano; no se libera más de lo apartado.
+- E2E `e2e/h4.mjs` con cifras exactas (costo 139,900; avance 150,000 sin cambio al pagar el vuelo desde el apartado;
+  StS 87,000 · 29,000/día; liquidez 220,000 = 15,000 + 110,000 + 95,000; StS baja a 77,000 al apartar 10,000 al fondo).
+  `h1`, `h2` y `h3` siguen en verde con `ActionForm`.
+
+**Decisiones**
+- `StS semanal = min(StS, diario × 7)`: se quitó "− gasto discrecional de la semana" porque ese gasto ya redujo el saldo
+  (era doble conteo).
+- Mismo día: salidas antes que entradas (conservador). Solo ingresos confirmados.
+- Los pagos a proveedores de la luna de miel son informativos en StS: ya están cubiertos por el apartado (que se resta
+  del saldo inicial). Las aportaciones periódicas planeadas sí son salidas.
+- Cobertura de meta = aportación planeada mensual (o, si no hay, el ritmo real de 90 días) / requerido mensual.
+- Aportación de tercero "prometida" no cuenta como avance, pero reduce lo que falta ahorrar por cuenta propia;
+  "recibida" = pagada directo a un proveedor o no depositada en tus cuentas (si la depositas, regístrala como ingreso + apartado).
+- Pagar una partida "desde el apartado" libera ese monto el mismo día: el avance no cambia. Con tarjeta no se permite
+  (el apartado vive en cuentas de débito/ahorro).
+- Tipos de cambio capturados por el usuario (sin servicios externos); lo pagado usa el cargo real en MXN.
+
 ## 2026-12-08 · H3 Tarjetas y MSI ✅
 **Entregado**
 - Migración `20261208000003`: `credit_card_details` (solo últimos 4 dígitos; solo el dueño la configura),
@@ -85,9 +124,10 @@ centavo, se ajusta la regla del ciclo de ese banco.
   visibilidad por cuenta (compartida/privada), StS por persona, lentes de gasto, fórmula StS, costos y nombre provisional.
 - Entrevista financiera enviada (pendiente de respuestas; los datos irán al onboarding, nunca al repo).
 
-## Siguiente: H4 · Metas, luna de miel y Safe to Spend
-Metas y apartados, aportaciones de pareja/terceros, partidas de viaje multimoneda, Safe to Spend (usa los pagos de
-tarjeta y MSI de H3), calendario de pagos.
+## Siguiente: H5 · Dashboard e importación
+Dashboard de 5 preguntas completo, alertas, salud financiera, importación CSV/XLSX con revisión y deduplicación,
+exportación y onboarding guiado.
 
 ## Pendientes del usuario
 - Respuestas de la entrevista (MSI y estados de cuenta reales = prueba de aceptación de H3).
+- Partidas reales de la luna de miel (cotizaciones, monedas y fechas de pago) para validar el costo proyectado.

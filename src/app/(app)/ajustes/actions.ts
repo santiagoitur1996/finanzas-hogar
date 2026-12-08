@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { dbErrorMessage, type FormState } from "@/lib/form";
 import { env } from "@/lib/env";
 import { displayNameSchema, emailSchema } from "@/lib/validation/auth";
+import { settingsSchema } from "@/lib/validation/finance";
+import { z } from "zod";
 
 export async function createInvite(_: FormState, formData: FormData): Promise<FormState> {
   const email = emailSchema.safeParse(String(formData.get("email") ?? ""));
@@ -40,4 +42,24 @@ export async function updateDisplayName(_: FormState, formData: FormData): Promi
   if (error) return { message: dbErrorMessage(error) };
   revalidatePath("/", "layout");
   return { ok: true, message: "Nombre actualizado." };
+}
+
+/** Parámetros de Safe to Spend y contingencia cambiaria (solo el dueño del hogar). */
+export async function updateSettings(_: FormState, formData: FormData): Promise<FormState> {
+  const raw = { buffer: String(formData.get("buffer") ?? ""), horizonDays: String(formData.get("horizonDays") ?? ""), contingency: String(formData.get("contingency") ?? "") };
+  const parsed = settingsSchema.safeParse(raw);
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, data: raw };
+  const ctx = await requireHousehold();
+  if (ctx.member.role !== "owner") return { message: "Solo el dueño del hogar puede cambiar estos parámetros.", data: raw };
+  const supabase = await createClient();
+  const settings = {
+    ...ctx.household.settings,
+    buffer_cents: parsed.data.buffer,
+    sts_horizon_days: parsed.data.horizonDays,
+    fx_contingency_bp: Math.round(parsed.data.contingency * 100),
+  };
+  const { error } = await supabase.from("households").update({ settings }).eq("id", ctx.household.id);
+  if (error) return { message: dbErrorMessage(error), data: raw };
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Parámetros guardados." };
 }

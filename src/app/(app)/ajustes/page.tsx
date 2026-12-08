@@ -9,7 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireHousehold } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { revokeInvite } from "./actions";
-import { DisplayNameForm, InviteForm } from "./forms";
+import { DisplayNameForm, InviteForm, SettingsForm } from "./forms";
+import { formatCentsInput } from "@/components/money";
+import { getSettings } from "@/lib/db/goals";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
@@ -18,6 +20,7 @@ const dateFmt = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeZone
 export default async function SettingsPage() {
   const ctx = await requireHousehold();
   const isOwner = ctx.member.role === "owner";
+  const settings = await getSettings();
   const supabase = await createClient();
   const { data: invites } = isOwner
     ? await supabase.from("household_invites").select("id, email, expires_at").is("accepted_at", null).order("created_at")
@@ -80,6 +83,21 @@ export default async function SettingsPage() {
               )}
             </>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Safe to Spend y luna de miel</CardTitle>
+          {!isOwner && <p className="text-sm text-muted-foreground">Solo el dueño del hogar puede cambiarlos.</p>}
+        </CardHeader>
+        <CardContent>
+          <SettingsForm
+            buffer={formatCentsInput(settings.bufferCents)}
+            horizonDays={settings.horizonDays}
+            contingency={String(settings.fxContingencyBp / 100)}
+            disabled={!isOwner}
+          />
         </CardContent>
       </Card>
 

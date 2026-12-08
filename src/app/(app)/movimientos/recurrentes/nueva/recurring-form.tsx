@@ -9,6 +9,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { FREQUENCIES, FREQUENCY_LABELS, type Frequency } from "@/lib/finance/recurrence";
 import type { FormState } from "@/lib/form";
 import { createRecurring } from "../../actions";
+import { ActionForm } from "@/components/action-form";
 
 type Cat = { id: string; name: string; parentId: string | null; kind: "income" | "expense" };
 
@@ -21,7 +22,7 @@ export function RecurringForm({ accounts, categories, today }: { accounts: { id:
   const err = state.fieldErrors;
 
   return (
-    <form action={action} className="grid gap-4">
+    <ActionForm action={action} state={state} className="grid gap-4">
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="certainty" value={certainty} />
       <Segmented name="typeSel" label="Tipo" value={type} onChange={setType} options={[{ value: "income", label: "Ingreso" }, { value: "expense", label: "Gasto" }]} />
@@ -78,6 +79,6 @@ export function RecurringForm({ accounts, categories, today }: { accounts: { id:
       )}
       <FormMessage message={state.message} />
       <Button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar regla"}</Button>
-    </form>
+    </ActionForm>
   );
 }

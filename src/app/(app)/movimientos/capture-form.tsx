@@ -12,6 +12,7 @@ import type { FormState } from "@/lib/form";
 import { cn } from "@/lib/utils";
 import { MSI_MONTHS } from "@/lib/validation/finance";
 import { saveCapture } from "./actions";
+import { ActionForm } from "@/components/action-form";
 
 export type CaptureAccount = { id: string; name: string; isLiability: boolean; isCard: boolean };
 export type CapturePrefill = { kind?: "transfer"; toAccountId?: string; amount?: string };
@@ -144,7 +145,7 @@ export function CaptureForm({
       ];
 
   return (
-    <form action={formAction} className="grid gap-5">
+    <ActionForm action={formAction} state={state} className="grid gap-5">
       {initial && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="kind" value={kind} />
       {saved && <FormMessage ok message="Movimiento guardado." />}
@@ -299,6 +300,6 @@ export function CaptureForm({
           </Button>
         )}
       </div>
-    </form>
+    </ActionForm>
   );
 }

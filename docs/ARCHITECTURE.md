@@ -68,13 +68,13 @@ Todas las tablas llevan `id uuid`, `household_id`, `created_at`, `updated_at`. M
 | `installment_plans` | card_account_id, purchase_transaction_id (único; null = MSI previo al saldo inicial; borrar el gasto borra el plan), merchant, concept, original_amount, purchase_date, months (1–48), first_closing_date, closed_at (liquidación anticipada). Trigger valida tarjeta y que el gasto coincida; otro trigger protege el monto del gasto |
 | `recurring_rules` | account_id, member_id, type (income/expense), amount, category_id, frequency (`weekly`,`biweekly`,`semimonthly`,`monthly`,`yearly`), anchor_day(s), start/end, certainty (`confirmed`/`expected`) |
 | `planned_items` | eventos únicos: bono, aguinaldo, pago a proveedor; date, amount, type, certainty, goal_id |
-| `goals` | name, type (`honeymoon`,`wedding`,`emergency`,`travel`,`purchase`,`investment`,`other`), target_amount, start_date, deadline, priority, is_shared |
-| `goal_allocations` | goal_id, account_id, member_id, amount (± apartar/liberar), date, note |
+| `goals` | name, type (`honeymoon`,`wedding`,`emergency`,`travel`,`purchase`,`investment`,`other`), target_amount, start_date, deadline, priority 1–5, is_shared (personal = solo quien la creó), created_by, archived_at |
+| `goal_allocations` | goal_id, account_id, member_id, amount (± apartar/liberar, ≠ 0), date, note, trip_payment_id (liberación automática al pagar). Trigger: sin pasivos y Σ por meta+cuenta ≥ 0 |
 | `goal_external_contributions` | goal_id, contributor_name, amount, date, status (`promised`/`received`) |
-| `goal_contribution_plans` | goal_id, member_id, amount, frequency (alimenta StS y proyección) |
+| `goal_contribution_plans` | goal_id, member_id, account_id, amount, frequency, start_date, active (alimenta StS y cobertura) |
 | `trip_items` | goal_id, destination, category, supplier, currency, amount, fx_rate, status, payment_due_date, cancellation_policy, notes |
-| `trip_payments` | trip_item_id, transaction_id, date, amount, currency, fx_rate, amount_mxn |
-| `fx_rates` | date, base, quote, rate, source |
+| `trip_payments` | trip_item_id, transaction_id (único; borrar el gasto borra el pago y su liberación), date, amount (moneda de la partida), amount_mxn. Se crean con `pay_trip_item` |
+| `fx_rates` | household_id, currency, date (único), rate (MXN por unidad, 8 decimales), source. Capturados por el usuario |
 | `budgets` | member_id, category_id, month, amount |
 | `import_batches` / `import_rows` | archivo, cuenta, mapeo, estado; filas en staging con sugerencias |
 | ~~`net_worth_snapshots`~~ | No hace falta: el patrimonio a cualquier fecha se deriva de saldos iniciales + movimientos (`netWorthHistory`) |
@@ -84,7 +84,7 @@ Todas las tablas llevan `id uuid`, `household_id`, `created_at`, `updated_at`. M
 - Política general: `using (is_household_member(household_id))`.
 - Cuentas privadas y sus movimientos: además `visibility = 'shared' or owner_member_id = current_member_id()`.
 - `goal_allocations` de metas compartidas visibles para ambos aunque la cuenta de origen sea privada
-  (solo monto, sin detalles de la cuenta; se expone vía vista).
+  (política por `can_view_goal`; la UI solo muestra el nombre de la cuenta).
 - Sin acceso anónimo. `service_role` solo en jobs del servidor (fase 5).
 
 ## 4. Seguridad

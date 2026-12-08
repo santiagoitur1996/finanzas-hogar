@@ -6,11 +6,12 @@ import { FormField, FormMessage } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import type { FormState } from "@/lib/form";
 import { acceptInvite, createHousehold, signIn, signUp } from "./actions";
+import { ActionForm } from "@/components/action-form";
 
 export function LoginForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(signIn, {});
   return (
-    <form action={action} className="grid gap-4">
+    <ActionForm action={action} state={state} className="grid gap-4">
       <input type="hidden" name="next" value={next ?? ""} />
       <FormField name="email" label="Correo" type="email" autoComplete="email" required defaultValue={state.data?.email} errors={state.fieldErrors?.email} />
       <FormField name="password" label="Contraseña" type="password" autoComplete="current-password" required errors={state.fieldErrors?.password} />
@@ -24,14 +25,14 @@ export function LoginForm({ next }: { next?: string }) {
           Crear cuenta
         </Link>
       </p>
-    </form>
+    </ActionForm>
   );
 }
 
 export function SignupForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(signUp, {});
   return (
-    <form action={action} className="grid gap-4">
+    <ActionForm action={action} state={state} className="grid gap-4">
       <input type="hidden" name="next" value={next ?? ""} />
       <FormField name="email" label="Correo" type="email" autoComplete="email" required defaultValue={state.data?.email} errors={state.fieldErrors?.email} />
       <FormField
@@ -53,14 +54,14 @@ export function SignupForm({ next }: { next?: string }) {
           Inicia sesión
         </Link>
       </p>
-    </form>
+    </ActionForm>
   );
 }
 
 export function HouseholdForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(createHousehold, {});
   return (
-    <form action={action} className="grid gap-4">
+    <ActionForm action={action} state={state} className="grid gap-4">
       <FormField name="displayName" label="¿Cómo te llamas?" autoComplete="given-name" required defaultValue={state.data?.displayName} errors={state.fieldErrors?.displayName} />
       <FormField
         name="householdName"
@@ -74,20 +75,20 @@ export function HouseholdForm() {
       <Button type="submit" disabled={pending}>
         {pending ? "Creando…" : "Crear hogar"}
       </Button>
-    </form>
+    </ActionForm>
   );
 }
 
 export function AcceptInviteForm({ token }: { token: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(acceptInvite, {});
   return (
-    <form action={action} className="grid gap-4">
+    <ActionForm action={action} state={state} className="grid gap-4">
       <input type="hidden" name="token" value={token} />
       <FormField name="displayName" label="¿Cómo te llamas?" autoComplete="given-name" required defaultValue={state.data?.displayName} errors={state.fieldErrors?.displayName} />
       <FormMessage message={state.message} />
       <Button type="submit" disabled={pending}>
         {pending ? "Uniéndote…" : "Unirme al hogar"}
       </Button>
-    </form>
+    </ActionForm>
   );
 }
