@@ -16,7 +16,7 @@ export async function loadCaptureData(preferredAccountId?: string) {
   const mine = active.find((a) => a.isMine && a.isLiquid);
 
   return {
-    accounts: active.map((a): CaptureAccount => ({ id: a.id, name: a.name, isLiability: isLiability(a.type) })),
+    accounts: active.map((a): CaptureAccount => ({ id: a.id, name: a.name, isLiability: isLiability(a.type), isCard: a.type === "credit_card" })),
     categories: categories.filter((c) => !c.archived).map((c): CaptureCategory => ({ id: c.id, name: c.name, parentId: c.parentId, kind: c.kind })),
     topCategoryIds: topCategories(recent.slice(0, 150), 8),
     history: recent.map((t) => ({ merchant: t.merchant, categoryId: t.categoryId, date: t.date })),

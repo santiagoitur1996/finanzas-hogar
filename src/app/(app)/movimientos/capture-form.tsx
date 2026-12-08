@@ -10,9 +10,11 @@ import { Segmented } from "@/components/ui/segmented";
 import { suggestCategory, type CategorizedHistory } from "@/lib/finance/categorize";
 import type { FormState } from "@/lib/form";
 import { cn } from "@/lib/utils";
+import { MSI_MONTHS } from "@/lib/validation/finance";
 import { saveCapture } from "./actions";
 
-export type CaptureAccount = { id: string; name: string; isLiability: boolean };
+export type CaptureAccount = { id: string; name: string; isLiability: boolean; isCard: boolean };
+export type CapturePrefill = { kind?: "transfer"; toAccountId?: string; amount?: string };
 export type CaptureCategory = { id: string; name: string; parentId: string | null; kind: "income" | "expense" };
 
 type Kind = "expense" | "income" | "transfer";
@@ -104,6 +106,7 @@ export function CaptureForm({
   today,
   initial,
   saved,
+  prefill,
 }: {
   accounts: CaptureAccount[];
   categories: CaptureCategory[];
@@ -113,13 +116,18 @@ export function CaptureForm({
   today: string;
   initial?: CaptureInitial;
   saved?: boolean;
+  prefill?: CapturePrefill;
 }) {
   const editing = Boolean(initial);
-  const [kind, setKind] = useState<Kind>(initial?.kind ?? "expense");
+  const [kind, setKind] = useState<Kind>(initial?.kind ?? prefill?.kind ?? "expense");
   const [state, formAction, pending] = useActionState<FormState, FormData>(saveCapture, {});
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? state.data?.categoryId ?? "");
   const [categoryTouched, setCategoryTouched] = useState(editing);
   const [merchant, setMerchant] = useState(initial?.merchant ?? "");
+  const [accountId, setAccountId] = useState(initial?.accountId ?? state.data?.accountId ?? defaultAccountId);
+  const [msi, setMsi] = useState(state.data?.msi === "on");
+  const isCard = accounts.find((a) => a.id === accountId)?.isCard ?? false;
+  const msiOn = !editing && kind === "expense" && isCard && msi;
 
   const suggestion = useMemo(() => (merchant.length >= 3 ? suggestCategory(merchant, history) : null), [merchant, history]);
   const effectiveCategory = !categoryTouched && suggestion ? suggestion : categoryId;
@@ -167,7 +175,7 @@ export function CaptureForm({
             placeholder="0.00"
             autoFocus={!editing}
             required
-            defaultValue={initial?.amount ?? state.data?.amount}
+            defaultValue={initial?.amount ?? state.data?.amount ?? prefill?.amount}
             aria-invalid={state.fieldErrors?.amount ? true : undefined}
             className="h-16 w-full max-w-64 border-0 bg-transparent text-center text-5xl font-semibold tabular shadow-none focus-visible:ring-0"
           />
@@ -189,7 +197,7 @@ export function CaptureForm({
           </div>
           <div className="grid gap-2">
             <Label htmlFor="toAccountId">Hacia</Label>
-            <NativeSelect id="toAccountId" name="toAccountId" defaultValue={state.data?.toAccountId ?? ""} required>
+            <NativeSelect id="toAccountId" name="toAccountId" defaultValue={state.data?.toAccountId ?? prefill?.toAccountId ?? ""} required>
               <option value="" disabled>
                 Elige la cuenta destino
               </option>
@@ -222,7 +230,7 @@ export function CaptureForm({
           {!categoryTouched && suggestion && <p className="-mt-3 text-xs text-muted-foreground">Categoría sugerida por tu historial con este comercio.</p>}
           <div className="grid gap-2">
             <Label htmlFor="accountId">{kind === "expense" ? "Pagado con" : "Depositado en"}</Label>
-            <NativeSelect id="accountId" name="accountId" defaultValue={initial?.accountId ?? state.data?.accountId ?? defaultAccountId} required>
+            <NativeSelect id="accountId" name="accountId" value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -230,6 +238,33 @@ export function CaptureForm({
               ))}
             </NativeSelect>
           </div>
+          {!editing && kind === "expense" && isCard && (
+            <div className="grid gap-3 rounded-xl border border-border p-3">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" name="msi" checked={msi} onChange={(e) => setMsi(e.target.checked)} className="size-4" />
+                A meses sin intereses
+              </label>
+              {msiOn && (
+                <>
+                  <div className="grid gap-2">
+                    <Label htmlFor="months">Plazo</Label>
+                    <NativeSelect id="months" name="months" defaultValue={state.data?.months || "12"}>
+                      {MSI_MONTHS.map((m) => (
+                        <option key={m} value={m}>
+                          {m} meses
+                        </option>
+                      ))}
+                    </NativeSelect>
+                    {state.fieldErrors?.months && <p className="text-sm text-destructive">{state.fieldErrors.months[0]}</p>}
+                  </div>
+                  <FormField name="concept" label="¿Qué compraste?" placeholder="Ej. Pantalla" maxLength={80} defaultValue={state.data?.concept} errors={state.fieldErrors?.concept} />
+                  <p className="text-xs text-muted-foreground">
+                    Se registra el gasto por el total hoy (así cuenta en tu presupuesto una sola vez) y calculamos cuándo se cobra cada mensualidad.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
         </>
       )}
 
@@ -244,7 +279,7 @@ export function CaptureForm({
             </div>
           )}
           <FormField name="description" label="Nota" defaultValue={initial?.description ?? state.data?.description ?? ""} maxLength={200} errors={state.fieldErrors?.description} />
-          {kind !== "transfer" && (
+          {kind !== "transfer" && !msiOn && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="isRefund" defaultChecked={initial?.isRefund} className="size-4" />
               {kind === "expense" ? "Es un reembolso o devolución (resta del gasto)" : "Es una reversa de ingreso"}

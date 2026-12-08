@@ -60,12 +60,12 @@ Todas las tablas llevan `id uuid`, `household_id`, `created_at`, `updated_at`. M
 | `household_invites` | email, token_hash, expires_at, accepted_at |
 | `institutions` | *(H5, con importación CSV)* nombre y csv_mapping jsonb. En H2 la institución es texto libre en `accounts` |
 | `accounts` | owner_member_id, visibility (`shared`/`private`), name, institution_id, type (`checking`,`savings`,`cash`,`investment`,`credit_card`,`loan`,`asset`,`other_liability`), currency (solo MXN hasta H4), is_liquid, opening_balance, opening_date, annual_yield_bp, archived_at |
-| `credit_card_details` | account_id, last4 (char(4)), credit_limit, statement_day, payment_due_days, annual_fee, annual_fee_month, interest_rate_annual, benefits |
-| `card_statements` | account_id, period_start, closing_date, due_date, statement_balance, minimum_payment, no_interest_payment |
+| `credit_card_details` | account_id (PK, 1:1 con cuenta `credit_card`), last4 (char(4), solo dígitos), credit_limit, statement_day, payment_due_days, annual_fee, annual_fee_month, interest_rate_bp, benefits. Solo el dueño de la cuenta escribe |
+| `card_statements` | account_id, closing_date (único por tarjeta), due_date, statement_balance, no_interest_payment, minimum_payment (≤ PNGI) |
 | `categories` | parent_id, name, kind (`income`/`expense`), nature (`essential`/`discretionary`/`extraordinary`), icon, color |
 | ~~`merchant_rules`~~ | No hace falta: la categoría se sugiere a partir del historial de movimientos (`categorize.ts`) |
 | `transactions` | account_id, member_id, date, amount (>0), type (`income`,`expense`,`transfer_out`,`transfer_in`,`adjustment`), category_id, merchant, description, transfer_id (liga las 2 patas), installment_plan_id, goal_id, is_refund, status (`posted`/`pending`), import_batch_id, dedup_hash |
-| `installment_plans` | card_account_id, purchase_transaction_id, merchant, concept, original_amount, purchase_date, months, first_statement_date, paid_override, closed_at |
+| `installment_plans` | card_account_id, purchase_transaction_id (único; null = MSI previo al saldo inicial; borrar el gasto borra el plan), merchant, concept, original_amount, purchase_date, months (1–48), first_closing_date, closed_at (liquidación anticipada). Trigger valida tarjeta y que el gasto coincida; otro trigger protege el monto del gasto |
 | `recurring_rules` | account_id, member_id, type (income/expense), amount, category_id, frequency (`weekly`,`biweekly`,`semimonthly`,`monthly`,`yearly`), anchor_day(s), start/end, certainty (`confirmed`/`expected`) |
 | `planned_items` | eventos únicos: bono, aguinaldo, pago a proveedor; date, amount, type, certainty, goal_id |
 | `goals` | name, type (`honeymoon`,`wedding`,`emergency`,`travel`,`purchase`,`investment`,`other`), target_amount, start_date, deadline, priority, is_shared |

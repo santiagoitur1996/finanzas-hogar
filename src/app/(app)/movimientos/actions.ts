@@ -14,7 +14,7 @@ import { dbErrorMessage, type FormState } from "@/lib/form";
 import { readCheckbox, readForm } from "@/lib/form-data";
 import { createClient } from "@/lib/supabase/server";
 import { LAST_ACCOUNT_COOKIE } from "@/lib/constants";
-import { recurringSchema, transactionSchema, transferSchema } from "@/lib/validation/finance";
+import { msiPurchaseSchema, recurringSchema, transactionSchema, transferSchema } from "@/lib/validation/finance";
 
 const TXN_FIELDS = ["kind", "amount", "accountId", "categoryId", "date", "merchant", "description"] as const;
 
@@ -47,6 +47,8 @@ export async function createTransaction(_: FormState, formData: FormData): Promi
   const early = await beforeOpening([v.accountId], v.date);
   if (early) return { fieldErrors: { date: [early] }, data: raw };
 
+  if (v.kind === "expense" && readCheckbox(formData, "msi")) return createMsiPurchase(formData, raw, v);
+
   const ctx = await requireHousehold();
   const supabase = await createClient();
   const { error } = await supabase.from("transactions").insert({
@@ -62,6 +64,31 @@ export async function createTransaction(_: FormState, formData: FormData): Promi
     recurring_rule_id: (formData.get("recurringRuleId") as string) || null,
   });
   if (error) return { message: dbErrorMessage(error), data: raw };
+  await rememberAccount(v.accountId);
+  afterSave(formData);
+  return {};
+}
+
+/** Compra a MSI: gasto por el total + plan, atómico en la BD. */
+async function createMsiPurchase(formData: FormData, raw: Record<string, string>, v: z.infer<typeof transactionSchema>): Promise<FormState> {
+  const extra = readForm(formData, ["months", "concept"] as const);
+  const data = { ...raw, ...extra, msi: "on" };
+  const parsed = msiPurchaseSchema.safeParse(extra);
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, data };
+  if (v.isRefund) return { message: "Un reembolso no puede ser a meses sin intereses.", data };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_msi_purchase", {
+    p_card: v.accountId,
+    p_amount: centsToDecimalString(v.amount),
+    p_date: v.date,
+    p_months: parsed.data.months,
+    p_concept: parsed.data.concept ?? v.merchant ?? v.description ?? "Compra a meses",
+    p_category: v.categoryId,
+    p_merchant: v.merchant,
+    p_description: v.description,
+  });
+  if (error) return { message: dbErrorMessage(error), data };
   await rememberAccount(v.accountId);
   afterSave(formData);
   return {};

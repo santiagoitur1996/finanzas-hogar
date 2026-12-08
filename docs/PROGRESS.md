@@ -1,5 +1,38 @@
 # Registro de avances y decisiones
 
+## 2026-12-08 · H3 Tarjetas y MSI ✅
+**Entregado**
+- Migración `20261208000003`: `credit_card_details` (solo últimos 4 dígitos; solo el dueño la configura),
+  `card_statements`, `installment_plans`, función atómica `create_msi_purchase` (gasto por el total + plan) y
+  trigger que impide cambiar monto/tarjeta de una compra a MSI. RLS en todas (tarjeta privada = invisible para la pareja).
+- Motor: `msi.ts` (ciclos de corte, calendario, avance, MSI previos por mensualidades pagadas, liquidación anticipada,
+  comprometido por mes, curva de liberación, % de ingreso comprometido, simulador MSI vs contado) y `cards.ts`
+  (PNGI con prioridad del estado de cuenta, mínimo estimado, ciclo abierto, utilización, próximos pagos, alertas).
+- Pantallas: Tarjetas (resumen, utilización, pago para no generar intereses con días restantes), detalle de tarjeta
+  (desglose de deuda, próximos pagos 6 meses, MSI, estados de cuenta, datos y anualidad), Meses sin intereses
+  (mensualidades del mes, saldo pendiente, gráfica por mes de pago con liberación, planes, MSI previos),
+  Simulador "¿Me conviene a meses?". Captura: interruptor "A meses sin intereses" al gastar con tarjeta.
+  "Registrar pago" = transferencia prellenada. Alertas y próximo pago en Inicio. Menú "Más" en móvil.
+
+**Verificación**
+- 128 pruebas Vitest (100 motor/validación + 28 RLS). Escenario verificado a mano en `cards.test.ts`.
+  RLS: la pareja no ve tarjeta privada, sus MSI ni estados de cuenta; solo el dueño configura; MSI solo en tarjetas;
+  compra a MSI atómica; monto protegido; borrar la compra borra el plan; un estado de cuenta por corte.
+- E2E `e2e/h3.mjs` (11 verificaciones con cifras exactas: deuda 16,500, PNGI 4,000, mínimo 2,625, ciclo abierto 2,500,
+  pago como transferencia, estado de cuenta prevalece, liberación, simulador). `h1` y `h2` siguen en verde
+  (se corrigió una línea duplicada que rompía `e2e/h2.mjs`).
+
+**Decisiones**
+- Compra a MSI = gasto por el total en la fecha de compra (lente de consumo) + calendario de mensualidades
+  (lente de flujo de efectivo). Así no hay doble conteo: el pago a la tarjeta sigue siendo transferencia.
+- MSI previos se registran sin gasto (ya están en la deuda inicial), a partir de cuántas mensualidades van pagadas.
+- El PNGI estimado es transparente ("Estimado"); el capturado del estado de cuenta prevalece ("Estado de cuenta").
+- Mínimo estimado con regla simplificada (1.5 % revolvente / 1.25 % de la línea + MSI); el del banco prevalece.
+- El simulador no inventa rendimiento: usa la mayor tasa registrada en tus cuentas o la que escribas.
+
+**Pendiente de aceptación (usuario)**: comparar contra un estado de cuenta real con MSI; si una cifra no cuadra al
+centavo, se ajusta la regla del ciclo de ese banco.
+
 ## 2026-12-08 · H2 Cuentas y movimientos ✅
 **Entregado**
 - Migración `20261208000002`: cuentas (privadas/compartidas por dueño), categorías con catálogo por defecto
@@ -52,9 +85,9 @@
   visibilidad por cuenta (compartida/privada), StS por persona, lentes de gasto, fórmula StS, costos y nombre provisional.
 - Entrevista financiera enviada (pendiente de respuestas; los datos irán al onboarding, nunca al repo).
 
-## Siguiente: H3 · Tarjetas y MSI
-Datos de tarjeta (línea, corte, límite de pago, anualidad, tasa), estados de cuenta, pago para no generar intereses,
-utilización, planes MSI con calendario, comprometido mensual, curva de liberación y simulador.
+## Siguiente: H4 · Metas, luna de miel y Safe to Spend
+Metas y apartados, aportaciones de pareja/terceros, partidas de viaje multimoneda, Safe to Spend (usa los pagos de
+tarjeta y MSI de H3), calendario de pagos.
 
 ## Pendientes del usuario
 - Respuestas de la entrevista (MSI y estados de cuenta reales = prueba de aceptación de H3).

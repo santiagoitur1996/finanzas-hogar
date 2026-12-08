@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Compass, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { MOBILE_NAV, NAV_ITEMS } from "./nav-items";
+import { MOBILE_NAV, MORE_ITEM, NAV_ITEMS } from "./nav-items";
 
 export function Sidebar({ householdName }: { householdName: string }) {
   const pathname = usePathname();
@@ -62,7 +62,7 @@ export function Sidebar({ householdName }: { householdName: string }) {
 
 export function BottomNav() {
   const pathname = usePathname();
-  const items = MOBILE_NAV.map((href) => NAV_ITEMS.find((i) => i.href === href)!);
+  const items = MOBILE_NAV.map((href) => [...NAV_ITEMS, MORE_ITEM].find((i) => i.href === href)!);
   const left = items.slice(0, 2);
   const right = items.slice(2);
 

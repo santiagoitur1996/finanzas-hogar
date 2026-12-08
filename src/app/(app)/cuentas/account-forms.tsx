@@ -29,9 +29,9 @@ function LiquidCheckbox({ defaultChecked, disabled }: { defaultChecked: boolean;
   );
 }
 
-export function NewAccountForm({ today, hasPartner }: { today: string; hasPartner: boolean }) {
+export function NewAccountForm({ today, hasPartner, defaultType }: { today: string; hasPartner: boolean; defaultType?: AccountType }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createAccount, {});
-  const [type, setType] = useState<AccountType>((state.data?.type as AccountType) || "checking");
+  const [type, setType] = useState<AccountType>((state.data?.type as AccountType) || defaultType || "checking");
   const [visibility, setVisibility] = useState<"private" | "shared">((state.data?.visibility as "private" | "shared") || "private");
   const liability = isLiability(type);
 

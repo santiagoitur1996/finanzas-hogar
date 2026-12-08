@@ -1,6 +1,5 @@
 import { loadChromium } from "./load-playwright.mjs";
 const chromium = await loadChromium();
-const { chromium } = createRequire("/opt/node22/lib/node_modules/")("playwright");
 
 const BASE = process.env.E2E_BASE ?? "http://localhost:3000";
 const SHOTS = process.env.E2E_SHOTS ?? "/tmp";

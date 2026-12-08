@@ -55,31 +55,59 @@ a `*`, sin números largos). Coincidencia exacta primero; si no hay, por prefijo
 
 ## 3. Tarjetas de crédito
 
-- Ciclo: el corte del día `D` cierra el periodo `(corte anterior, corte actual]`. Límite de pago = fecha capturada
-  en el estado de cuenta o, si no existe, corte + `dias_para_pagar` (por defecto 20).
-- **Pago para no generar intereses (PNGI)** del ciclo = cargos no-MSI del periodo + saldo revolvente previo
-  + mensualidades MSI que caen en el periodo + intereses/comisiones − pagos/abonos del periodo.
-  Cuando el usuario captura el estado de cuenta real, **prevalece el dato del banco**.
-- Deuda total = saldo de la cuenta tarjeta (incluye el saldo MSI pendiente, como lo reporta el banco).
+Implementado en `src/lib/finance/cards.ts` (H3).
+
+- Ciclo: el corte del día `D` cierra el periodo `(corte anterior, corte actual]`; una compra hecha el día de corte
+  entra en ese corte. `D` = 31 se acota al fin de cada mes sin "encogerse" en los meses siguientes.
+  Límite de pago = fecha capturada en el estado de cuenta o, si no existe, corte + `dias_para_pagar` (por defecto 20).
+- **Pago para no generar intereses (PNGI)** del último corte:
+  - Si hay estado de cuenta capturado para ese corte: **prevalece el dato del banco**.
+  - Si no (estimación): `deuda al corte − mensualidades MSI aún no facturadas a ese corte`. Equivale a cargos
+    no-MSI + saldo revolvente previo + mensualidades MSI del ciclo − pagos. Si el saldo inicial de la tarjeta es
+    posterior al corte, se usa la deuda a esa fecha y se marca como baja confianza (puede incluir compras del
+    ciclo nuevo): se sugiere capturar el estado de cuenta.
+  - `pagado desde el corte` = abonos a la tarjeta con fecha > corte y ≤ hoy. `restante = máx(0, PNGI − pagado)`.
+- **Pago mínimo estimado** (si el estado de cuenta no lo trae): máx(1.5 % del saldo revolvente, 1.25 % de la línea)
+  + MSI facturado en el ciclo, acotado al PNGI. Se muestra descontando lo ya pagado. Pagar solo el mínimo genera intereses.
+- **Ciclo abierto** (a pagar tras el próximo corte) = deuda actual − restante del corte cerrado − MSI no facturado al próximo corte.
+- Deuda total = saldo de la cuenta tarjeta (incluye el saldo MSI pendiente, como lo reporta el banco) =
+  restante del corte cerrado + ciclo abierto + MSI por facturar.
 - Crédito disponible = línea − deuda total.
-- Utilización = deuda total / línea. Semáforo: < 30 % verde, 30–50 % ámbar, > 50 % rojo.
-- Alertas: límite de pago en 5 y 1 días; anualidad 30 días antes; promoción/MSI que termina; PNGI > liquidez libre.
+- Utilización = deuda total / línea. Semáforo: < 30 % sana, 30–50 % ámbar, ≥ 50 % alerta (≥ 70 % crítica).
+- Alertas (con ícono y etiqueta, nunca solo color): pago vencido; límite de pago en ≤ 5 días; utilización ≥ 50 %;
+  anualidad en ≤ 30 días. Pendientes para H4/H5: PNGI > liquidez libre, MSI que termina.
+- **Pagar la tarjeta es una transferencia** (cuenta → tarjeta), nunca un gasto. El botón "Registrar pago" abre la
+  captura de transferencia prellenada con el restante.
+- Solo se guardan los últimos 4 dígitos (opcional). Nunca número completo, CVV ni NIP.
 
 ## 4. Meses sin intereses (MSI)
 
-Plan: `monto_original`, `fecha_compra`, `plazo` (n), `tarjeta`, `primer_corte` (primer estado de cuenta que incluye mensualidad).
+Implementado en `src/lib/finance/msi.ts` (H3). Plan: `monto_original`, `fecha_compra`, `plazo` (n), `tarjeta`,
+`primer_corte` (primer estado de cuenta que incluye mensualidad; por defecto el primer corte ≥ fecha de compra).
 
-- `mensualidad_k` según §1 (centavos a la primera).
+- **Compra nueva a MSI**: se registra el gasto por el total en la fecha de compra (cuenta una sola vez en el
+  presupuesto y sube la deuda) y el plan describe cuándo se cobra cada mensualidad. Gasto y plan se crean juntos
+  (`create_msi_purchase`); el monto, tarjeta o tipo del gasto ya no se editan (se borra y se registra de nuevo;
+  borrar el gasto borra el plan).
+- **MSI previo** (anterior al saldo inicial de la tarjeta): no se registra gasto, porque ya está en la deuda inicial.
+  El usuario indica cuántas mensualidades lleva pagadas y se deduce `primer_corte`: la siguiente por pagar es la del
+  corte más antiguo cuya fecha límite es posterior a hoy.
+- `mensualidad_k` según §1 (centavos residuales a la primera).
 - Mensualidad k cae en el ciclo `primer_corte + (k−1)` y se paga en el límite de pago de ese ciclo.
-- `pagadas` = ciclos con fecha límite ≤ hoy (o el número capturado manualmente, que prevalece).
+- `pagadas` = mensualidades con fecha límite ≤ hoy.
 - `pendientes = n − pagadas`; `saldo_pendiente = Σ mensualidades pendientes`.
 - `fecha_liquidación` = fecha límite de pago de la última mensualidad.
 - **Comprometido MSI del mes m** = Σ mensualidades de todos los planes cuyo límite de pago cae en m.
-- **% de ingreso comprometido** = (comprometido MSI + fijos del mes) / ingreso neto confirmado del mes.
+- **% de ingreso comprometido** = (comprometido MSI del mes + equivalente mensual de recurrentes de gasto) /
+  equivalente mensual de ingresos recurrentes **confirmados**. Sin ingreso confirmado no se calcula.
 - **Capacidad liberada en m** = comprometido MSI(mes actual) − comprometido MSI(m).
-- **Simulador de nueva compra MSI**: agrega un plan hipotético y recalcula comprometido, Safe to Spend y
-  fecha estimada de cumplimiento de metas; no persiste nada hasta confirmar.
-- Liquidación anticipada: cierra el plan, la(s) mensualidad(es) restante(s) se pagan en el siguiente PNGI.
+- Liquidación anticipada: las mensualidades no facturadas a la fecha de liquidación se cobran juntas en el siguiente
+  corte (y su límite de pago). Se puede deshacer.
+- **Simulador** (no persiste nada): mensualidad y calendario con el ciclo de la tarjeta elegida; compara MSI contra
+  contado: `rendimiento = Σ_k saldo_aún_no_pagado_k × tasa/12` (interés simple mensual, la tasa por defecto es la
+  mayor registrada en tus cuentas; no se inventa) vs `descuento de contado`; conviene MSI si rendimiento > descuento,
+  solo si pagas cada mensualidad a tiempo. No considera impuestos ni inflación. Muestra el mes más cargado y el
+  % de ingreso comprometido resultante. El efecto en Safe to Spend y metas llega con H4.
 
 ## 5. Desglose de liquidez (dashboard)
 

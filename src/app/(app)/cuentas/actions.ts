@@ -40,7 +40,7 @@ export async function createAccount(_: FormState, formData: FormData): Promise<F
     .single();
   if (error) return { message: dbErrorMessage(error), data: raw };
   revalidatePath("/", "layout");
-  redirect(formData.get("then") === "otra" ? "/cuentas/nueva?creada=1" : `/cuentas/${data.id}`);
+  redirect(formData.get("then") === "otra" ? "/cuentas/nueva?creada=1" : v.type === "credit_card" ? `/tarjetas/${data.id}` : `/cuentas/${data.id}`);
 }
 
 export async function updateAccount(_: FormState, formData: FormData): Promise<FormState> {

@@ -104,3 +104,92 @@ export const categorySchema = z.object({
   parentId: optionalUuid,
   nature: z.enum(["essential", "discretionary", "extraordinary"]).nullable(),
 });
+
+// ---------------------------------------------------------------------------
+// Tarjetas y MSI (H3)
+// ---------------------------------------------------------------------------
+const optionalCents = z
+  .string()
+  .trim()
+  .transform((v, ctx) => {
+    if (v === "") return null;
+    try {
+      const cents = parseCents(v);
+      if (cents < 0) throw new Error();
+      return cents;
+    } catch {
+      ctx.addIssue({ code: "custom", message: "Monto inválido." });
+      return z.NEVER;
+    }
+  });
+
+const percentToBp = (max: number) =>
+  z
+    .string()
+    .trim()
+    .transform((v, ctx) => {
+      if (v === "") return null;
+      const n = Number(v.replace(",", "."));
+      if (!Number.isFinite(n) || n < 0 || n > max) {
+        ctx.addIssue({ code: "custom", message: `Entre 0 y ${max} %.` });
+        return z.NEVER;
+      }
+      return Math.round(n * 100);
+    });
+
+export const cardDetailsSchema = z
+  .object({
+    accountId: uuid,
+    // Solo los últimos 4 dígitos: nunca el número completo, CVV ni NIP.
+    last4: z
+      .string()
+      .trim()
+      .transform((v) => (v === "" ? null : v))
+      .pipe(z.string().regex(/^\d{4}$/, "Solo los últimos 4 dígitos.").nullable()),
+    creditLimit: centsField({ positive: true }),
+    statementDay: z.coerce.number("Indica el día de corte.").int().min(1, "Día entre 1 y 31.").max(31, "Día entre 1 y 31."),
+    paymentDueDays: z.coerce.number().int().min(1, "Entre 1 y 60 días.").max(60, "Entre 1 y 60 días."),
+    annualFee: optionalCents,
+    annualFeeMonth: z
+      .string()
+      .transform((v) => (v === "" ? null : Number(v)))
+      .pipe(z.number().int().min(1).max(12).nullable()),
+    interestRate: percentToBp(500),
+    benefits: optionalText(500),
+  })
+  .refine((v) => !v.annualFee || v.annualFeeMonth, { message: "Indica en qué mes se cobra.", path: ["annualFeeMonth"] });
+
+export const statementSchema = z
+  .object({
+    accountId: uuid,
+    closingDate: isoDate,
+    dueDate: isoDate,
+    statementBalance: centsField(),
+    noInterestPayment: centsField({ positive: true, allowZero: true }),
+    minimumPayment: optionalCents,
+  })
+  .refine((v) => v.dueDate > v.closingDate, { message: "La fecha límite debe ser posterior al corte.", path: ["dueDate"] })
+  .refine((v) => v.minimumPayment == null || v.minimumPayment <= v.noInterestPayment, {
+    message: "El mínimo no puede ser mayor que el pago para no generar intereses.",
+    path: ["minimumPayment"],
+  });
+
+export const MSI_MONTHS = [3, 6, 9, 10, 12, 13, 15, 18, 20, 24, 36, 48] as const;
+const months = z.coerce.number("Elige los meses.").int().min(2, "Al menos 2 meses.").max(48, "Máximo 48 meses.");
+
+/** MSI que ya existía al registrar la tarjeta (su saldo ya está en la deuda inicial). */
+export const existingMsiSchema = z
+  .object({
+    cardId: uuid,
+    concept: z.string().trim().min(1, "Describe la compra.").max(80),
+    merchant: optionalText(80),
+    originalAmount: centsField({ positive: true }),
+    months,
+    paidCount: z.coerce.number("Indica cuántas llevas pagadas.").int().min(0, "No puede ser negativo."),
+    purchaseDate: z.string().transform((v) => (v === "" ? null : v)).pipe(isoDate.nullable()),
+  })
+  .refine((v) => v.paidCount < v.months, { message: "Si ya pagaste todas, el MSI terminó: no hace falta registrarlo.", path: ["paidCount"] });
+
+export const payoffSchema = z.object({ planId: uuid, date: isoDate });
+
+export const msiPurchaseSchema = z.object({ months, concept: optionalText(80) });

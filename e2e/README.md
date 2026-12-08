@@ -7,6 +7,7 @@ npm run db:start
 npm run build && npx next start -p 3000
 node e2e/h1.mjs   # auth, hogar, invitación de pareja
 node e2e/h2.mjs   # cuentas, movimientos, transferencias, conciliación, recurrentes, privacidad
+node e2e/h3.mjs   # tarjetas, PNGI, pago, estado de cuenta, MSI, liberación, simulador (correr entre el día 6 y 24)
 ```
 
 Requiere Playwright con Chromium (`npx playwright install chromium` si no lo tienes).

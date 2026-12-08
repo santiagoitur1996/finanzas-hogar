@@ -5,6 +5,7 @@ import {
   Home,
   Landmark,
   Layers,
+  Menu,
   Plane,
   Settings,
   Target,
@@ -18,12 +19,14 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/inicio", label: "Inicio", icon: Home },
   { href: "/movimientos", label: "Movimientos", icon: ArrowLeftRight },
   { href: "/cuentas", label: "Cuentas", icon: Landmark },
-  { href: "/tarjetas", label: "Tarjetas", icon: CreditCard, milestone: "H3" },
-  { href: "/msi", label: "Meses sin intereses", icon: Layers, milestone: "H3" },
+  { href: "/tarjetas", label: "Tarjetas", icon: CreditCard },
+  { href: "/msi", label: "Meses sin intereses", icon: Layers },
   { href: "/metas", label: "Metas", icon: Target, milestone: "H4" },
   { href: "/luna-de-miel", label: "Luna de miel", icon: Plane, milestone: "H4" },
   { href: "/calendario", label: "Calendario", icon: CalendarDays, milestone: "H4" },
   { href: "/ajustes", label: "Ajustes", icon: Settings },
 ];
 
-export const MOBILE_NAV = ["/inicio", "/movimientos", "/cuentas", "/ajustes"];
+/** En móvil: 4 accesos + "Más" (lista completa). */
+export const MORE_ITEM: NavItem = { href: "/mas", label: "Más", icon: Menu };
+export const MOBILE_NAV = ["/inicio", "/movimientos", "/tarjetas", "/mas"];

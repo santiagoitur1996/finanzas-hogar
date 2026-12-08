@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
+import { AlertList } from "@/components/alert-list";
 import { NetWorthChart } from "@/components/charts/net-worth-chart";
 import { Money } from "@/components/money";
 import { ScopeToggle } from "@/components/scope-toggle";
 import { TransactionList } from "@/components/transaction-list";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireHousehold } from "@/lib/auth";
+import { getCardViews } from "@/lib/db/cards";
 import { accountsInScope, getAccounts, getAllTransactions, getCategories, getRecurring, parseScope } from "@/lib/db/finance";
 import { balanceSheet, netWorthHistory } from "@/lib/finance/accounts";
 import { addMonths, daysInMonth, todayIso } from "@/lib/finance/dates";
 import { summarize } from "@/lib/finance/transactions";
+import { shortDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Inicio" };
 
@@ -36,13 +39,19 @@ function Pending({ q, need }: { q: string; need: string }) {
 export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
   const ctx = await requireHousehold();
   const scope = parseScope((await searchParams).vista);
-  const [allAccounts, txns, categories, rules] = await Promise.all([getAccounts(), getAllTransactions(), getCategories(), getRecurring()]);
+  const [allAccounts, txns, categories, rules, cards] = await Promise.all([getAccounts(), getAllTransactions(), getCategories(), getRecurring(), getCardViews()]);
   const accounts = accountsInScope(allAccounts, scope, ctx).filter((a) => !a.archived);
   const ids = new Set(accounts.map((a) => a.id));
   const scopedTxns = txns.filter((t) => ids.has(t.accountId));
   const today = todayIso();
 
   const sheet = balanceSheet(accounts, scopedTxns);
+  const scopedCards = cards.filter((c) => ids.has(c.account.id));
+  const alerts = scopedCards.flatMap((c) => c.alerts);
+  const nextCardPayment = scopedCards
+    .filter((c) => c.status && c.status.current.remaining > 0)
+    .map((c) => ({ name: c.account.name, amount: c.status!.current.remaining, due: c.status!.current.dueDate }))
+    .sort((a, b) => a.due.localeCompare(b.due))[0];
   const thisMonth = summarize(scopedTxns, categories, monthRange(today));
   const lastMonthDate = addMonths(today, -1);
   const lastMonth = summarize(scopedTxns, categories, monthRange(lastMonthDate));
@@ -58,7 +67,9 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
     { label: "Invitar a tu pareja", done: hasPartner, href: "/ajustes" },
     { label: "Registrar cuentas y saldos", done: allAccounts.some((a) => a.isMine), href: "/cuentas/nueva" },
     { label: "Registrar tu nómina y gastos fijos", done: rules.length > 0, href: "/movimientos/recurrentes/nueva" },
-    { label: "Registrar tarjetas y MSI", done: false, milestone: true },
+    ...(allAccounts.some((a) => a.type === "credit_card")
+      ? [{ label: "Configurar corte y límite de tus tarjetas", done: cards.filter((c) => c.account.isMine).every((c) => c.details), href: "/tarjetas" }]
+      : []),
     { label: "Configurar la meta de luna de miel", done: false, milestone: true },
   ];
   const setupDone = steps.filter((s) => !s.milestone).every((s) => s.done);
@@ -72,6 +83,8 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
         </div>
         <ScopeToggle scope={scope} basePath="/inicio" hasPartner={hasPartner} />
       </header>
+
+      <AlertList alerts={alerts} />
 
       <section aria-label="Las cinco preguntas" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Pending q="¿Cuánto puedo gastar?" need="Safe to Spend llega con tarjetas, MSI y metas (H4)." />
@@ -97,6 +110,11 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
           <CardContent>
             <Money cents={sheet.liabilities} className="text-2xl font-semibold" />
             <p className="mt-1 text-sm text-muted-foreground">Tarjetas (incluye saldo MSI) y préstamos</p>
+            {nextCardPayment && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Próximo pago: <Money cents={nextCardPayment.amount} /> de {nextCardPayment.name} el {shortDate(nextCardPayment.due)}
+              </p>
+            )}
           </CardContent>
         </Card>
 

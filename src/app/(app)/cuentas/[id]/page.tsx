@@ -40,9 +40,16 @@ export default async function AccountPage({ params }: PageProps<"/cuentas/[id]">
           </span>
         }
         actions={
-          <Button asChild size="sm">
-            <Link href={`/movimientos/nuevo?cuenta=${account.id}`}>Registrar movimiento</Link>
-          </Button>
+          <>
+            {account.type === "credit_card" && (
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/tarjetas/${account.id}`}>Pagos y MSI</Link>
+              </Button>
+            )}
+            <Button asChild size="sm">
+              <Link href={`/movimientos/nuevo?cuenta=${account.id}`}>Registrar movimiento</Link>
+            </Button>
+          </>
         }
       />
       {account.archived && <Badge variant="warning">Archivada</Badge>}
