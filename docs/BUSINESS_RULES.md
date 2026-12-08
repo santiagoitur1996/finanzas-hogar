@@ -1,0 +1,157 @@
+# Reglas de negocio y metodología de cálculo
+
+> Fuente de verdad del motor financiero (`src/lib/finance`). La IA (fase 5) **explica** estos resultados; nunca los calcula.
+> Toda regla aquí listada debe tener al menos una prueba automatizada.
+
+## 1. Dinero y precisión
+
+- En BD: `numeric(14,2)` para montos, `numeric(18,8)` para tipos de cambio.
+- En TypeScript: enteros en **centavos** (`Money = { cents: number, currency: Currency }`). Nunca `float` para montos.
+- Conversión de divisas: `mxn_cents = round_half_even(foreign_cents × rate)`. Se guarda el tipo de cambio usado
+  en cada operación; nunca se recalcula una operación pasada con un tipo de cambio nuevo.
+- Repartos (p. ej. MSI de $10,000 a 3 meses): las diferencias de centavos se cargan a la **primera** mensualidad
+  (3,333.34 + 3,333.33 + 3,333.33), igual que lo hacen los bancos.
+
+## 2. Modelo contable (evita la doble contabilización)
+
+Cada cuenta es un **activo** (débito, ahorro, efectivo, inversión, activo) o un **pasivo** (tarjeta de crédito, préstamo).
+
+| Evento | Registro | ¿Afecta gasto/ingreso? |
+|---|---|---|
+| Nómina | `income` en cuenta débito | Ingreso |
+| Compra con débito | `expense` en cuenta débito | Gasto |
+| Compra con tarjeta | `expense` en cuenta tarjeta (aumenta deuda) | Gasto **una vez**, en la fecha de compra |
+| Pago de tarjeta | `transfer` débito → tarjeta (2 patas ligadas) | No |
+| Traspaso entre cuentas propias | `transfer` | No |
+| Compra a MSI | `expense` por el monto total + `installment_plan` | Gasto adquirido una vez; los pagos son transferencias |
+| Intereses/comisiones de tarjeta | `expense` categoría "Costos financieros" | Gasto |
+| Diferencia con el banco | `adjustment` (visible, con nota) | No (se reporta aparte) |
+| Reembolso/devolución | `income` con `is_refund=true` → netea la categoría original | Reduce gasto |
+
+Saldo de cuenta = saldo inicial + Σ movimientos firmados. Para pasivos, el saldo positivo = deuda.
+
+### Dos lentes de gasto
+- **Gasto adquirido (devengado)**: compras en la fecha en que se hicieron. Se usa para analizar consumo por categoría.
+- **Salida de efectivo (flujo)**: dinero que sale de cuentas de activo (incluye pagos de tarjeta y mensualidades MSI).
+  Se usa para Safe to Spend, calendario y proyecciones.
+- Los presupuestos mensuales por categoría usan **gasto adquirido**, excepto las compras a MSI, que consumen
+  presupuesto por su **mensualidad** (para no reventar el presupuesto del mes de compra). Se muestra la nota.
+
+## 3. Tarjetas de crédito
+
+- Ciclo: el corte del día `D` cierra el periodo `(corte anterior, corte actual]`. Límite de pago = fecha capturada
+  en el estado de cuenta o, si no existe, corte + `dias_para_pagar` (por defecto 20).
+- **Pago para no generar intereses (PNGI)** del ciclo = cargos no-MSI del periodo + saldo revolvente previo
+  + mensualidades MSI que caen en el periodo + intereses/comisiones − pagos/abonos del periodo.
+  Cuando el usuario captura el estado de cuenta real, **prevalece el dato del banco**.
+- Deuda total = saldo de la cuenta tarjeta (incluye el saldo MSI pendiente, como lo reporta el banco).
+- Crédito disponible = línea − deuda total.
+- Utilización = deuda total / línea. Semáforo: < 30 % verde, 30–50 % ámbar, > 50 % rojo.
+- Alertas: límite de pago en 5 y 1 días; anualidad 30 días antes; promoción/MSI que termina; PNGI > liquidez libre.
+
+## 4. Meses sin intereses (MSI)
+
+Plan: `monto_original`, `fecha_compra`, `plazo` (n), `tarjeta`, `primer_corte` (primer estado de cuenta que incluye mensualidad).
+
+- `mensualidad_k` según §1 (centavos a la primera).
+- Mensualidad k cae en el ciclo `primer_corte + (k−1)` y se paga en el límite de pago de ese ciclo.
+- `pagadas` = ciclos con fecha límite ≤ hoy (o el número capturado manualmente, que prevalece).
+- `pendientes = n − pagadas`; `saldo_pendiente = Σ mensualidades pendientes`.
+- `fecha_liquidación` = fecha límite de pago de la última mensualidad.
+- **Comprometido MSI del mes m** = Σ mensualidades de todos los planes cuyo límite de pago cae en m.
+- **% de ingreso comprometido** = (comprometido MSI + fijos del mes) / ingreso neto confirmado del mes.
+- **Capacidad liberada en m** = comprometido MSI(mes actual) − comprometido MSI(m).
+- **Simulador de nueva compra MSI**: agrega un plan hipotético y recalcula comprometido, Safe to Spend y
+  fecha estimada de cumplimiento de metas; no persiste nada hasta confirmar.
+- Liquidación anticipada: cierra el plan, la(s) mensualidad(es) restante(s) se pagan en el siguiente PNGI.
+
+## 5. Desglose de liquidez (dashboard)
+
+Sobre cuentas de activo marcadas `es_liquida` (débito, ahorro disponible, efectivo; inversiones a plazo no):
+
+```
+Liquidez total        = Σ saldos de cuentas líquidas visibles en el alcance (Yo/Hogar)
+Fondo de emergencia   = Σ apartados a la meta tipo "emergencia"
+Apartado a metas      = Σ apartados a otras metas
+Comprometido          = obligaciones entre hoy y el siguiente ingreso confirmado (ver §6)
+Libre disposición     = Liquidez total − Fondo − Apartados − Comprometido
+```
+
+Patrimonio neto = Σ activos (todas las cuentas de activo, a valor capturado) − Σ pasivos.
+Se guarda una foto (`net_worth_snapshots`) diaria para el historial.
+
+## 6. Safe to Spend (StS)
+
+Responde "¿cuánto puedo gastar en discrecionales sin dejar de cubrir obligaciones, fondo y metas?".
+
+1. Se construye el **flujo proyectado día a día** desde hoy hasta el horizonte `H` (por defecto 45 días):
+   - Saldo inicial = liquidez total − fondo de emergencia − apartados a metas.
+   - (+) Ingresos **confirmados** en su fecha (los "esperados" no cuentan; sí aparecen en escenarios).
+   - (−) Pagos de tarjeta en su fecha límite (PNGI conocido o estimado, incluye compras ya hechas en el ciclo abierto y MSI).
+   - (−) Gastos fijos y recurrentes, pagos programados y extraordinarios.
+   - (−) Aportaciones planeadas a metas (p. ej. "apartar $X cada quincena para la luna de miel").
+2. `Colchón` configurable (por defecto $3,000).
+3. **StS total = min(saldo proyectado en cualquier día del horizonte) − colchón.**
+   Así una compra de hoy nunca deja sin fondos un pago que llega en tres semanas.
+4. Desgloses:
+   - `StS hasta próximo ingreso` = StS total.
+   - `StS diario` = StS total / días hasta el próximo ingreso confirmado (mínimo 1).
+   - `StS semanal` = min(StS total, StS diario × 7) − gasto discrecional ya hecho esta semana (modo semanal).
+5. Una compra discrecional con tarjeta reduce el StS inmediatamente (agrega a la obligación del ciclo).
+6. Si StS < 0: se muestra el **déficit**, el día en que ocurre el mínimo y acciones sugeridas, ordenadas por impacto:
+   reducir aportación a una meta de menor prioridad, posponer un pago programado, mover dinero de un apartado, etc.
+   (El sistema **sugiere**; nunca mueve dinero.)
+
+## 7. Objetivos
+
+Para cada meta (`monto_objetivo`, `fecha_límite`, `fecha_inicio`, prioridad):
+
+```
+progreso        = apartado actual + pagos ya realizados con cargo a la meta + aportaciones de terceros recibidas
+pendiente       = max(0, monto_objetivo − progreso)
+% avance        = progreso / monto_objetivo
+días_restantes  = fecha_límite − hoy
+requerido/día   = pendiente / días_restantes        (semanal ×7, mensual ×30.44)
+esperado_hoy    = monto_objetivo × (hoy − inicio) / (límite − inicio)     (curva lineal)
+desviación      = progreso − esperado_hoy
+ritmo_real      = aportaciones netas de los últimos 90 días / 90 × 30.44 (mensual)
+fecha_estimada  = hoy + pendiente / ritmo_real     (si ritmo_real ≤ 0 → "sin fecha")
+```
+
+- **Sin duplicar**: pagar un anticipo desde el apartado mueve el monto de "apartado" a "pagado"; el progreso no cambia.
+  Una aportación de la pareja es un apartado con `member_id` de la pareja.
+- **Fecha límite efectiva de la luna de miel** = la más temprana entre la fecha de la meta y la fecha de pago
+  de cada partida pendiente (cada partida debe estar cubierta antes de su fecha).
+- **Riesgo de incumplimiento** (bajo/medio/alto):
+  `cobertura = (excedente mensual proyectado disponible para metas, en orden de prioridad) / requerido mensual`.
+  ≥ 1.1 bajo · 0.9–1.1 medio · < 0.9 alto. Se muestra la cobertura numérica, no solo la etiqueta.
+- Escenarios (MVP): "ritmo actual", "ritmo requerido" y "+$X/mes" como líneas en la gráfica de la meta.
+
+## 8. Luna de miel
+
+- Partida: destino, categoría (vuelo, hotel, safari, actividad, transporte, comida, seguro, visa, otros),
+  proveedor, moneda, monto, tipo de cambio usado, estado `estimado | cotizado | reservado | pagado`,
+  fecha de pago del saldo, política de cancelación.
+- `costo_total_mxn` = Σ partidas convertidas (pagos reales con su TC histórico; pendientes con el TC de referencia vigente)
+  + contingencia (% configurable, por defecto 8 % sobre lo no pagado en moneda extranjera).
+- El presupuesto (tope $450,000) y el costo proyectado se muestran juntos; si costo > tope, alerta.
+
+## 9. Indicador de salud financiera (0–100, metodología visible)
+
+| Componente | Peso | 100 % de puntos cuando | 0 puntos cuando |
+|---|---|---|---|
+| Tasa de ahorro (aportaciones a metas + ahorro / ingreso neto, prom. 3 meses) | 25 | ≥ 20 % | ≤ 0 % |
+| Fondo de emergencia (meses de gasto esencial cubiertos) | 20 | ≥ 3 meses | 0 |
+| Utilización de tarjetas | 15 | ≤ 10 % | ≥ 70 % |
+| Ingreso comprometido (fijos + MSI / ingreso) | 20 | ≤ 40 % | ≥ 80 % |
+| Metas en ritmo (meta principal: cobertura §7) | 20 | ≥ 1.1 | ≤ 0.5 |
+
+Interpolación lineal entre extremos. La pantalla muestra cada componente, su valor y cuántos puntos aporta.
+
+## 10. Importación y conciliación
+
+- Hash de deduplicación: `sha256(cuenta | fecha | monto | descripción normalizada)`; coincidencias exactas se marcan
+  como duplicado; coincidencias ±$0.01 y ±3 días se marcan como "posible duplicado" para revisión.
+- Detección de transferencias: un cargo en cuenta A y un abono del mismo monto en cuenta B propia en ±2 días
+  → se proponen como transferencia (incluidos pagos de tarjeta).
+- Conciliación: el usuario captura el saldo del banco a una fecha; la diferencia se registra como `adjustment`.

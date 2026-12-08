@@ -1,0 +1,111 @@
+# Arquitectura técnica
+
+> Estado: BORRADOR PARA APROBACIÓN · 2026-12-08
+
+## 1. Stack
+
+| Capa | Tecnología | Motivo |
+|---|---|---|
+| Frontend + backend | Next.js 16 (App Router, Server Components, Server Actions), TypeScript estricto | Un solo proyecto, despliegue simple en Vercel |
+| UI | Tailwind CSS + shadcn/ui + lucide-react; Recharts para gráficas | Estética premium y accesible sin diseño desde cero |
+| Datos | Supabase: Postgres 16, Auth, RLS, Storage (archivos de importación) | RLS por hogar, auth incluido, plan gratuito suficiente |
+| Validación | Zod (formularios, server actions, importación) | Un esquema para cliente y servidor |
+| Motor financiero | TypeScript puro en `src/lib/finance`, sin dependencias de BD | Testeable al 100 %, reutilizable por la IA |
+| Pruebas | Vitest (unitarias del motor) + Playwright (flujos críticos E2E) | |
+| PWA | Manifest + service worker mínimo | Instalar en el celular para captura rápida |
+| IA (fase 5) | Claude API vía herramientas que llaman al motor (decisión pendiente: API directa vs. AI Gateway) | |
+| Tareas programadas (fase 5) | Vercel Schedules → route handler → correo/Telegram | Evita operar n8n mientras no haga falta |
+| Tipos de cambio | API SIE de Banxico (FIX) + captura manual | Gratuita y oficial |
+
+## 2. Estructura del repositorio
+
+```
+src/
+  app/
+    (auth)/login, registro, invitacion/[token]
+    (app)/                      ← protegido por proxy + RLS
+      inicio/                   dashboard
+      movimientos/              lista, filtros, captura, importar/
+      cuentas/                  cuentas, detalle, patrimonio
+      tarjetas/                 tarjetas, estados de cuenta
+      msi/                      planes, calendario, simulador
+      metas/                    metas, detalle; luna-de-miel/
+      calendario/
+      ajustes/                  hogar, miembros, categorías, colchón, exportar
+    api/                        export, import (parseo), schedules (fase 5)
+  components/ui                 shadcn
+  components/<dominio>          tarjetas KPI, gráficas, formularios
+  lib/
+    finance/                    MOTOR PURO: money, dates, accounts, cards, msi, goals, liquidity,
+                                safe-to-spend, health, projection, import  (+ *.test.ts)
+    db/                         clientes Supabase (server/browser), queries tipadas, mappers BD→motor
+    validation/                 esquemas Zod
+supabase/
+  migrations/                   SQL versionado (tablas, RLS, funciones)
+  seed.sql                      solo categorías por defecto (NUNCA datos personales)
+docs/                           PRD, arquitectura, reglas, UX, roadmap, progreso
+```
+
+Flujo de datos: Server Component → `lib/db` (consulta con la sesión del usuario, RLS aplica) → mapper →
+`lib/finance` (cálculo puro) → componentes. Las mutaciones van por Server Actions validadas con Zod.
+
+## 3. Modelo de datos (resumen)
+
+Todas las tablas llevan `id uuid`, `household_id`, `created_at`, `updated_at`. Montos `numeric(14,2)`.
+
+| Tabla | Campos clave |
+|---|---|
+| `households` | name, base_currency (MXN), settings jsonb (colchón, horizonte StS, % contingencia) |
+| `household_members` | user_id → auth.users, display_name, role (`owner`/`member`) |
+| `household_invites` | email, token_hash, expires_at, accepted_at |
+| `institutions` | nombre (BBVA, Amex, Nu, Banorte, Santander, …), csv_mapping jsonb |
+| `accounts` | owner_member_id, visibility (`shared`/`private`), name, institution_id, type (`checking`,`savings`,`cash`,`investment`,`credit_card`,`loan`,`asset`,`other_liability`), currency, is_liquid, opening_balance, opening_date, annual_yield, archived_at |
+| `credit_card_details` | account_id, last4 (char(4)), credit_limit, statement_day, payment_due_days, annual_fee, annual_fee_month, interest_rate_annual, benefits |
+| `card_statements` | account_id, period_start, closing_date, due_date, statement_balance, minimum_payment, no_interest_payment |
+| `categories` | parent_id, name, kind (`income`/`expense`), nature (`essential`/`discretionary`/`extraordinary`), icon, color |
+| `merchant_rules` | pattern, category_id (categorización automática aprendida) |
+| `transactions` | account_id, member_id, date, amount (>0), type (`income`,`expense`,`transfer_out`,`transfer_in`,`adjustment`), category_id, merchant, description, transfer_id (liga las 2 patas), installment_plan_id, goal_id, is_refund, status (`posted`/`pending`), import_batch_id, dedup_hash |
+| `installment_plans` | card_account_id, purchase_transaction_id, merchant, concept, original_amount, purchase_date, months, first_statement_date, paid_override, closed_at |
+| `recurring_rules` | account_id, member_id, type (income/expense), amount, category_id, frequency (`weekly`,`biweekly`,`semimonthly`,`monthly`,`yearly`), anchor_day(s), start/end, certainty (`confirmed`/`expected`) |
+| `planned_items` | eventos únicos: bono, aguinaldo, pago a proveedor; date, amount, type, certainty, goal_id |
+| `goals` | name, type (`honeymoon`,`wedding`,`emergency`,`travel`,`purchase`,`investment`,`other`), target_amount, start_date, deadline, priority, is_shared |
+| `goal_allocations` | goal_id, account_id, member_id, amount (± apartar/liberar), date, note |
+| `goal_external_contributions` | goal_id, contributor_name, amount, date, status (`promised`/`received`) |
+| `goal_contribution_plans` | goal_id, member_id, amount, frequency (alimenta StS y proyección) |
+| `trip_items` | goal_id, destination, category, supplier, currency, amount, fx_rate, status, payment_due_date, cancellation_policy, notes |
+| `trip_payments` | trip_item_id, transaction_id, date, amount, currency, fx_rate, amount_mxn |
+| `fx_rates` | date, base, quote, rate, source |
+| `budgets` | member_id, category_id, month, amount |
+| `import_batches` / `import_rows` | archivo, cuenta, mapeo, estado; filas en staging con sugerencias |
+| `net_worth_snapshots` | date, member_id (null = hogar), assets, liabilities, liquid |
+
+### RLS
+- Función `is_household_member(household_id)` (SECURITY DEFINER, `auth.uid()`).
+- Política general: `using (is_household_member(household_id))`.
+- Cuentas privadas y sus movimientos: además `visibility = 'shared' or owner_member_id = current_member_id()`.
+- `goal_allocations` de metas compartidas visibles para ambos aunque la cuenta de origen sea privada
+  (solo monto, sin detalles de la cuenta; se expone vía vista).
+- Sin acceso anónimo. `service_role` solo en jobs del servidor (fase 5).
+
+## 4. Seguridad
+
+- Nunca: número completo de tarjeta, CVV, NIP, contraseñas o tokens bancarios. Validación Zod rechaza > 4 dígitos en `last4`.
+- Proxy de Next.js redirige a `/login` sin sesión; RLS es la defensa real.
+- Secretos (`SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `BANXICO_TOKEN`) solo en variables de entorno del servidor.
+- Archivos importados en bucket privado; se eliminan tras confirmar la importación (configurable).
+- Exportación completa en JSON/CSV desde Ajustes. Backups diarios de Supabase (plan Pro: PITR opcional).
+
+## 5. Entornos
+
+- **Local**: Supabase CLI (Docker) + `next dev`. Migraciones con `supabase db reset`.
+- **Producción**: proyecto Supabase (región `us-east-1` o la más cercana a México disponible) + Vercel.
+
+## 6. Costos operativos estimados
+
+| Servicio | MVP | Notas |
+|---|---|---|
+| Vercel Hobby | $0 | Uso personal no comercial; Pro $20/mes si se requiere |
+| Supabase Free | $0 | 500 MB BD; el proyecto se pausa tras 7 días sin uso → Pro $25/mes recomendado al usarlo a diario |
+| Banxico SIE | $0 | Requiere token gratuito |
+| Claude API (fase 5) | ~$1–5/mes | Resumen diario + consultas |
+| Dominio (opcional) | ~$15/año | |
