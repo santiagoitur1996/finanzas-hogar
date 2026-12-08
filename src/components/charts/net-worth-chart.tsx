@@ -11,11 +11,21 @@ const label = (m: string, fmt: Intl.DateTimeFormat) => fmt.format(new Date(`${m}
 
 /** Patrimonio neto mensual: una serie, área con lavado al 10 %, crosshair + tooltip, tabla accesible. */
 export function NetWorthChart({ data }: { data: Point[] }) {
+  // Margen explícito: con una serie plana, el dominio "auto" produce ticks repetidos ("$35 k" ×5).
+  const values = data.map((p) => p.netWorth);
+  const min = values.length ? Math.min(...values) : 0;
+  const max = values.length ? Math.max(...values) : 0;
+  const pad = Math.max((max - min) * 0.15, Math.abs(max) * 0.1, 100_000);
+  // 4 ticks equiespaciados en múltiplos de $1,000.
+  const interval = Math.ceil((max - min + 2 * pad) / 3 / 100_000) * 100_000;
+  const low = Math.floor((min - pad) / 100_000) * 100_000;
+  const ticks = [0, 1, 2, 3].map((i) => low + i * interval);
+  const domain: [number, number] = [ticks[0], ticks[3]];
   return (
     <figure className="grid gap-2">
       <div className="h-44 w-full" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <AreaChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
             <XAxis
               dataKey="month"
@@ -26,12 +36,13 @@ export function NetWorthChart({ data }: { data: Point[] }) {
               minTickGap={16}
             />
             <YAxis
-              width={56}
+              width={64}
               tickFormatter={(v: number) => formatMoney(v, "MXN", { compact: true })}
               tickLine={false}
               axisLine={false}
               tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-              domain={["auto", "auto"]}
+              domain={domain}
+              ticks={ticks}
             />
             <Tooltip
               cursor={{ stroke: "var(--muted-foreground)", strokeWidth: 1, strokeDasharray: "3 3" }}

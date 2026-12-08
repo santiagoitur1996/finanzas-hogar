@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { env } from "@/lib/env";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { authErrorMessage, dbErrorMessage, type FormState } from "@/lib/form";
@@ -27,7 +28,10 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, data: { email: raw.email } };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp(parsed.data);
+  const { data, error } = await supabase.auth.signUp({
+    ...parsed.data,
+    options: { emailRedirectTo: `${env.siteUrl}/auth/confirmar?next=${encodeURIComponent(safeNext(formData.get("next"), "/bienvenida"))}` },
+  });
   if (error) return { message: authErrorMessage(error), data: { email: raw.email } };
   if (!data.session) {
     return { ok: true, message: "Te enviamos un correo para confirmar tu cuenta. Ábrelo y después inicia sesión." };

@@ -96,13 +96,17 @@ Todas las tablas llevan `id uuid`, `household_id`, `created_at`, `updated_at`. M
 - Nunca: número completo de tarjeta, CVV, NIP, contraseñas o tokens bancarios. Validación Zod rechaza > 4 dígitos en `last4`.
 - Proxy de Next.js redirige a `/login` sin sesión; RLS es la defensa real.
 - Secretos (`SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `BANXICO_TOKEN`) solo en variables de entorno del servidor.
-- Archivos importados en bucket privado; se eliminan tras confirmar la importación (configurable).
+- Archivos importados: se leen en el navegador; al servidor solo llegan filas normalizadas (no se guarda el archivo).
+- Encabezados (`next.config.ts`): CSP sin terceros (`connect-src 'self'`; el navegador nunca llama a Supabase),
+  `frame-ancestors 'none'`, HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
+- PWA: el service worker solo guarda `offline.html`; ningún dato financiero se almacena en el dispositivo.
+- Confirmación de correo en `/auth/confirmar` (`token_hash` u OTP PKCE), con `next` validado contra redirecciones abiertas.
 - Exportación completa en JSON/CSV desde Ajustes. Backups diarios de Supabase (plan Pro: PITR opcional).
 
 ## 5. Entornos
 
 - **Local**: Supabase CLI (Docker) + `next dev`. Migraciones con `supabase db reset`.
-- **Producción**: proyecto Supabase (región `us-east-1` o la más cercana a México disponible) + Vercel.
+- **Producción**: proyecto Supabase (región `us-east-1` o la más cercana a México disponible) + Vercel. Pasos en `docs/DEPLOY.md`.
 
 ## 6. Costos operativos estimados
 

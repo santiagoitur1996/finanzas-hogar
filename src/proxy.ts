@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/registro", "/invitacion"];
+const PUBLIC_PATHS = ["/login", "/registro", "/invitacion", "/auth/"];
 
 /** Refresca la sesión de Supabase y redirige a /login si no hay usuario. RLS es la defensa real. */
 export async function proxy(request: NextRequest) {
@@ -35,5 +35,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/|.*\\.(?:svg|png|jpg|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|icons/|.*\\.(?:svg|png|jpg|ico)$).*)"],
 };

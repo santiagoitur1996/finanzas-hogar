@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sin conexión · Brújula</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #fafafa; color: #18181b; }
+    @media (prefers-color-scheme: dark) { body { background: #0b0b0d; color: #fafafa; } p { color: #a1a1aa; } }
+    main { max-width: 22rem; padding: 2rem; text-align: center; }
+    svg { display: block; margin: 0 auto; }
+    h1 { font-size: 1.25rem; margin: 1rem 0 .5rem; }
+    p { color: #52525b; line-height: 1.5; }
+    button { margin-top: 1rem; padding: .625rem 1.25rem; border-radius: .75rem; border: 0; background: #257de0; color: #fff; font: inherit; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <svg width="64" height="64" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0b0b0d"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#fafafa" stroke-width="22"/>
+  <path d="M256 128 L296 256 L256 384 L216 256 Z" fill="#fafafa" opacity="0.35"/>
+  <path d="M256 128 L296 256 L216 256 Z" fill="#338ced"/>
+  <circle cx="256" cy="256" r="18" fill="#0b0b0d" stroke="#fafafa" stroke-width="8"/>
+</svg>
+    <h1>Sin conexión</h1>
+    <p>Brújula necesita internet para mostrar tus cifras: no guardamos datos financieros en el dispositivo.</p>
+    <button type="button" onclick="location.reload()">Reintentar</button>
+  </main>
+</body>
+</html>

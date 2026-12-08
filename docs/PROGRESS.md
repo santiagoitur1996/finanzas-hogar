@@ -1,5 +1,32 @@
 # Registro de avances y decisiones
 
+## 2026-12-08 · H6 Producción del MVP ✅ (código) · despliegue pendiente de tus cuentas
+**Entregado**
+- PWA instalable: `manifest.webmanifest` (inicio en `/inicio`, standalone, es-MX), íconos 192/512/maskable y de Apple
+  generados desde `public/icons/icon.svg` con `scripts/make-icons.mjs`, metadatos `appleWebApp`.
+- Service worker mínimo (`public/sw.js`): navegaciones siempre a la red y, sin conexión, `offline.html`.
+  **No guarda datos financieros** en el dispositivo (solo esa página autocontenida). Solo se registra en producción.
+- Encabezados de seguridad en `next.config.ts`: CSP sin terceros (`connect-src 'self'`, `frame-ancestors 'none'`,
+  `object-src 'none'`), HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`; sin `X-Powered-By`.
+- Confirmación de correo para producción: `/auth/confirmar` (acepta `token_hash`+`type` o `code` PKCE; enlace inválido
+  → `/login` con aviso, nunca un error), `signUp` envía `emailRedirectTo`.
+- Accesibilidad (axe-core, WCAG 2.1 AA, 23 pantallas × claro/oscuro): corregidos foco dentro de gráficas ocultas a
+  lectores de pantalla, contraste del verde de ingresos (`emerald-700`, 4.5:1) y orden de encabezados
+  (`CardTitle` ahora es `h2`). Resultado: 0 violaciones, incluidas las moderadas.
+- Gráfica de patrimonio: eje con 4 marcas redondas y margen (antes repetía "$35 k" con una serie plana).
+- `docs/DEPLOY.md`: Supabase en la nube (`link`, `db push`, URLs de Auth, plantilla de correo), Vercel y verificación.
+
+**Verificación**
+- 238 pruebas Vitest; E2E h1–h6 y `e2e/a11y.mjs` en verde. `e2e/h6.mjs` comprueba manifest e íconos, encabezados
+  (sin `unsafe-eval` en producción), redirección segura de `/auth/confirmar` (incluye `next=//evil`), cero errores de
+  CSP en consola, caché del SW limitada a `/offline.html` y la página sin conexión.
+
+**Decisiones**
+- CSP sin nonce (`'unsafe-inline'` en scripts): con nonce toda página sería dinámica y no hay scripts de terceros
+  que mitigar; se revisará si se agrega analítica o la integración con Claude en el cliente.
+- Sin modo sin conexión con datos: mostrar cifras viejas como si fueran actuales contradice "Safe to Spend" y
+  guardar finanzas en el dispositivo amplía la superficie de riesgo.
+
 ## 2026-12-08 · H5 Dashboard, salud, alertas, importación y exportación ✅
 **Entregado**
 - Migración `20261208000005`: `import_batches` (cuenta, archivo, mapeo usado, conversiones para deshacer; solo
@@ -159,9 +186,9 @@ centavo, se ajusta la regla del ciclo de ese banco.
   visibilidad por cuenta (compartida/privada), StS por persona, lentes de gasto, fórmula StS, costos y nombre provisional.
 - Entrevista financiera enviada (pendiente de respuestas; los datos irán al onboarding, nunca al repo).
 
-## Siguiente: H6 · Producción del MVP
-PWA instalable, revisión de accesibilidad y modo oscuro, endurecimiento, despliegue en Vercel + Supabase en la nube
-(requiere tus cuentas) y uso diario real por ambos.
+## Siguiente: despliegue y uso real (criterio de aceptación de H6)
+Seguir `docs/DEPLOY.md` con tus cuentas de Supabase y Vercel, instalar la app en ambos celulares y usarla a diario
+una o dos semanas; con esa retroalimentación se cierra H6 y se planea la fase 2 (asesor con Claude, n8n).
 
 ## Pendientes del usuario
 - Respuestas de la entrevista (MSI y estados de cuenta reales = prueba de aceptación de H3).

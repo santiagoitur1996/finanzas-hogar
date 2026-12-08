@@ -21,7 +21,7 @@ export function Money({
 }) {
   const text = formatMoney(cents + 0, "MXN", { compact }); // + 0 evita "-$0.00"
   return (
-    <span className={cn("tabular whitespace-nowrap", tone === "flow" && cents > 0 && "text-emerald-600 dark:text-emerald-400", className)}>
+    <span className={cn("tabular whitespace-nowrap", tone === "flow" && cents > 0 && "text-emerald-700 dark:text-emerald-400", className)}>
       {signed && cents > 0 ? `+${text}` : text}
     </span>
   );
