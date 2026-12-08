@@ -52,6 +52,16 @@ checks(check_name, ok, detail) as (
          case when has_function_privilege('anon', p.oid, 'execute') then 'ANON PUEDE EJECUTAR' else 'cerrado' end
   from pg_proc p where p.pronamespace = 'public'::regnamespace
   union all
+  -- 3e. Los auxiliares de RLS y las RPC sí se ejecutan con sesión (sin EXECUTE, cada política falla)
+  select 'función con sesión: ' || e.name, coalesce(bool_and(has_function_privilege('authenticated', p.oid, 'execute')), false),
+         case when coalesce(bool_and(has_function_privilege('authenticated', p.oid, 'execute')), false) then 'ejecutable' else 'SIN EXECUTE' end
+  from (values ('current_household_id'),('current_member_id'),('is_household_member'),('is_household_owner'),
+               ('can_view_account'),('can_view_goal'),('create_household'),('create_household_invite'),
+               ('accept_household_invite'),('create_transfer'),('create_msi_purchase'),('pay_trip_item'),
+               ('release_allocation_for_payment'),('import_transactions'),('undo_import_batch')) e(name)
+  left join pg_proc p on p.proname = e.name and p.pronamespace = 'public'::regnamespace
+  group by e.name
+  union all
   -- 4. Funciones esperadas
   select 'función: ' || e.name, count(p.oid) > 0, coalesce(nullif(count(p.oid), 0)::text, 'FALTA')
   from expected_functions e
@@ -70,7 +80,7 @@ checks(check_name, ok, detail) as (
          'households → seed_default_categories'
   union all
   -- 7. Historial de migraciones aplicado
-  select 'migraciones aplicadas', count(*) >= 7, string_agg(version, ', ' order by version)
+  select 'migraciones aplicadas', count(*) >= 8, string_agg(version, ', ' order by version)
   from supabase_migrations.schema_migrations
   union all
   -- 8. Sin datos personales sembrados: la base recién creada no debe tener hogares

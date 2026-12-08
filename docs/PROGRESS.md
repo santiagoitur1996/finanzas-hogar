@@ -21,7 +21,11 @@
   omisión del stack local). Lotes de importación solo lectura. Probada en local simulando el estado de la nube.
 - `supabase/verify.sql`: verificación de solo lectura (tablas, RLS, políticas, permisos de authenticated, nada para anon,
   funciones, search_path, catálogo, migraciones). Producción: 0 fallas de 168.
-- Producción (Supabase `Brujula`, us-west-2): migraciones 1–7 aplicadas y registradas con las mismas versiones del repo.
+- Migración `20261208000008`: EXECUTE explícito para authenticated en auxiliares de RLS y RPC. En la nube solo lo
+  tenían vía PUBLIC y la 000006 lo retiró (las políticas fallaban con "permission denied for function
+  is_household_member"); se corrigió en producción minutos después. verify.sql ahora lo revisa y la simulación
+  local quita también los permisos heredados de funciones.
+- Producción (Supabase `Brujula`, us-west-2): migraciones 1–8 aplicadas y registradas con las mismas versiones del repo.
 - `docs/DEPLOY.md`: Supabase en la nube (`link`, `db push`, URLs de Auth, plantilla de correo), Vercel y verificación.
 
 **Verificación**
