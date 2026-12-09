@@ -81,7 +81,7 @@ checks(check_name, ok, detail) as (
          'households → seed_default_categories'
   union all
   -- 7. Historial de migraciones aplicado
-  select 'migraciones aplicadas', count(*) >= 9, string_agg(version, ', ' order by version)
+  select 'migraciones aplicadas', count(*) >= 10, string_agg(version, ', ' order by version)
   from supabase_migrations.schema_migrations
   union all
   -- 8. Sin datos personales sembrados: la base recién creada no debe tener hogares

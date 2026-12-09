@@ -76,7 +76,7 @@ function CategoryCheck({ id, name, defaultChecked, bold }: { id: string; name: s
   );
 }
 
-export function ExpectedIncomeForm({ accounts, categories, today }: { accounts: Option[]; categories: Option[]; today: string }) {
+export function ExpectedIncomeForm({ accounts, categories, goals, today }: { accounts: Option[]; categories: Option[]; goals: Option[]; today: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createExpectedIncome, {});
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const d = state.data;
@@ -89,7 +89,7 @@ export function ExpectedIncomeForm({ accounts, categories, today }: { accounts: 
         <FormField id="ei-amount" name="amount" label="Monto esperado" inputMode="decimal" placeholder="0.00" required defaultValue={d?.amount} errors={e?.amount} />
         <FormField id="ei-date" name="expectedDate" label="¿Cuándo llega?" type="date" required defaultValue={d?.expectedDate ?? today} errors={e?.expectedDate} />
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="ei-account">Cuenta donde entra</Label>
           <NativeSelect id="ei-account" name="accountId" value={accountId} onChange={(ev) => setAccountId(ev.target.value)}>
@@ -111,6 +111,7 @@ export function ExpectedIncomeForm({ accounts, categories, today }: { accounts: 
             ))}
           </NativeSelect>
         </div>
+        <GoalSelect id="ei-goal" goals={goals} defaultValue={d?.goalId ?? ""} />
         <FormField id="ei-months" name="months" label="Repetir (meses)" inputMode="numeric" defaultValue={d?.months ?? "1"} hint="Mismo monto y día cada mes" errors={e?.months} />
       </div>
       <FormMessage message={state.message} ok={state.ok} />
@@ -150,7 +151,7 @@ export function ConfirmExpectedForm({ id, amount, date, accountId, accounts }: {
   );
 }
 
-export function EditExpectedForm({ id, description, amount, date }: { id: string; description: string; amount: string; date: string }) {
+export function EditExpectedForm({ id, description, amount, date, goalId, goals }: { id: string; description: string; amount: string; date: string; goalId: string; goals: Option[] }) {
   const [state, action, pending] = useActionState<FormState, FormData>(updateExpectedIncome, {});
   const d = state.data;
   const e = state.fieldErrors;
@@ -162,10 +163,28 @@ export function EditExpectedForm({ id, description, amount, date }: { id: string
         <FormField id={`e-amount-${id}`} name="amount" label="Monto esperado" inputMode="decimal" required defaultValue={d?.amount ?? amount} errors={e?.amount} />
         <FormField id={`e-date-${id}`} name="expectedDate" label="Fecha esperada" type="date" required defaultValue={d?.expectedDate ?? date} errors={e?.expectedDate} />
       </div>
+      <GoalSelect id={`e-goal-${id}`} goals={goals} defaultValue={d?.goalId ?? goalId} />
       <FormMessage message={state.message} ok={state.ok} />
       <Button type="submit" size="sm" variant="outline" disabled={pending}>
         Guardar cambios
       </Button>
     </ActionForm>
+  );
+}
+
+/** Meta destino de un ingreso esperado: al confirmarlo, su monto real se aparta para ella. */
+function GoalSelect({ id, goals, defaultValue }: { id: string; goals: Option[]; defaultValue: string }) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>¿Para qué meta?</Label>
+      <NativeSelect id={id} name="goalId" defaultValue={defaultValue}>
+        <option value="">Ninguna (dinero libre)</option>
+        {goals.map((g) => (
+          <option key={g.id} value={g.id}>
+            {g.name}
+          </option>
+        ))}
+      </NativeSelect>
+    </div>
   );
 }

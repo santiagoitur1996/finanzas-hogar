@@ -53,7 +53,7 @@ export const getExpectedIncomes = cache(async (): Promise<StoredExpected[]> => {
       const supabase = await createClient();
       const { data, error } = await supabase
         .from("expected_incomes")
-        .select("id, member_id, account_id, category_id, description, amount, expected_date, cancelled, transaction_id")
+        .select("id, member_id, account_id, category_id, goal_id, description, amount, expected_date, cancelled, transaction_id")
         .order("expected_date");
       if (error) throw error;
       return data ?? [];
@@ -67,6 +67,7 @@ export const getExpectedIncomes = cache(async (): Promise<StoredExpected[]> => {
       memberId: r.member_id,
       accountId: r.account_id,
       categoryId: r.category_id,
+      goalId: r.goal_id,
       transactionId: r.transaction_id,
       description: r.description,
       amount: parseCents(r.amount),
@@ -189,6 +190,9 @@ export const getQuincena = cache(async () => {
         href: goalHref(main.goal),
         risk: main.progress.risk,
         requiredMonthly: main.progress.requiredMonthly,
+        earmarkedPending: sum(
+          expected.filter((e) => e.goalId === main.goal.id && !e.cancelled && !e.received && e.expectedDate <= main.goal.deadline).map((e) => e.amount),
+        ),
         savingsThisPeriod: sum(
           contributions
             .filter((p) => p.active && p.goalId === main.goal.id)

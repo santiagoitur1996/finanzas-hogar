@@ -72,6 +72,15 @@ describe("recomendaciones de la quincena", () => {
     expect(titles(done)).toEqual(["Arma tu plan de quincena"]);
   });
 
+  it("ahorro fijo + comisiones para la meta: cuánto deben aportar las comisiones", () => {
+    const a = quincenaAdvice({ plan: null, mainGoal: goal({ savingsThisPeriod: 1_000_000, requiredMonthly: 5_800_000, earmarkedPending: 5_400_000 }), overdueExpected: [] });
+    const c = a.find((x) => x.href === "/ingresos-esperados")!;
+    expect(c).toMatchObject({ level: "info", title: "Tus comisiones deben aportar $38,000.00 al mes a Luna de miel" });
+    expect(c.detail).toContain("cubre $10,000.00 de $29,000.00 por quincena");
+    expect(c.detail).toContain("$54,000.00 en comisiones esperadas");
+    expect(a.some((x) => x.title.includes("no alcanza"))).toBe(false);
+  });
+
   it("comisiones vencidas: pregunta si ya entraron", () => {
     const a = quincenaAdvice({
       plan: null,

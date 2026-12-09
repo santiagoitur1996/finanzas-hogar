@@ -21,6 +21,8 @@ export type ProjectionMonth = {
   income: Cents;
   /** Comisiones esperadas aún no recibidas (las vencidas se cuentan en el mes en curso). */
   expected: Cents;
+  /** De esas, las que tienen una meta como destino: se apartan, no quedan libres. */
+  expectedToGoal: Cents;
   fixed: Cents;
   cards: Cents;
   savings: Cents;
@@ -28,7 +30,7 @@ export type ProjectionMonth = {
   salidas: Cents;
   /** Ingreso seguro − compromisos − salidas. */
   secure: Cents;
-  /** secure + comisiones esperadas. */
+  /** secure + comisiones esperadas − las que van a metas: lo que quedaría libre si entran. */
   withExpected: Cents;
 };
 
@@ -75,15 +77,15 @@ export function monthlyProjection(args: {
       ? (i === 0 ? Math.max(0, args.currentRemaining) : 0) +
         args.discretionaryLimit * payDates.filter((d) => compareDates(d, today) > 0 && between(d, from, to)).length
       : 0;
-    const expected = sum(
-      pending.filter((e) => between(e.expectedDate, from, to) || (i === 0 && compareDates(e.expectedDate, today) < 0)).map((e) => e.amount),
-    );
+    const inMonth = pending.filter((e) => between(e.expectedDate, from, to) || (i === 0 && compareDates(e.expectedDate, today) < 0));
+    const expected = sum(inMonth.map((e) => e.amount));
+    const expectedToGoal = sum(inMonth.filter((e) => e.goalId).map((e) => e.amount));
     const income = total(args.income, from, to);
     const fixed = total(args.fixed, from, to);
     const cards = total(args.cards, from, to);
     const savings = total(args.savings, from, to);
     const secure = income - fixed - cards - savings - salidas;
-    out.push({ month: monthKey(first), from, to, partial: i === 0, income, expected, fixed, cards, savings, salidas, secure, withExpected: secure + expected });
+    out.push({ month: monthKey(first), from, to, partial: i === 0, income, expected, expectedToGoal, fixed, cards, savings, salidas, secure, withExpected: secure + expected - expectedToGoal });
   }
   return out;
 }

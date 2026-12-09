@@ -21,6 +21,8 @@ export type AdviceGoal = {
   requiredMonthly: Cents;
   /** Ahorro fijo de este periodo para esa meta (planes de aportación de ambos miembros). */
   savingsThisPeriod: Cents;
+  /** Ingresos esperados (comisiones) aún pendientes con esta meta como destino. */
+  earmarkedPending?: Cents;
 };
 
 export function quincenaAdvice(input: {
@@ -110,7 +112,19 @@ export function quincenaAdvice(input: {
   // Ahorro fijo vs lo que pide la meta principal.
   if (mainGoal && mainGoal.risk !== "done" && mainGoal.requiredMonthly > 0) {
     const needed = Math.ceil(mainGoal.requiredMonthly / 2);
-    if (mainGoal.savingsThisPeriod === 0) {
+    const earmarked = mainGoal.earmarkedPending ?? 0;
+    if (mainGoal.savingsThisPeriod < needed && earmarked > 0) {
+      // Estrategia ahorro fijo + comisiones: decir cuánto deben aportar las comisiones.
+      const gap = needed - mainGoal.savingsThisPeriod;
+      out.push({
+        level: "info",
+        title: `Tus comisiones deben aportar ${fmt(gap * 2)} al mes a ${mainGoal.name}`,
+        detail:
+          `El ahorro fijo cubre ${fmt(mainGoal.savingsThisPeriod)} de ${fmt(needed)} por quincena. ` +
+          `Tienes ${fmt(earmarked)} en comisiones esperadas para la meta: al marcarlas «Ya entró» se apartan solas.`,
+        href: "/ingresos-esperados",
+      });
+    } else if (mainGoal.savingsThisPeriod === 0) {
       out.push({
         level: "warning",
         title: `Define tu ahorro fijo para ${mainGoal.name}`,

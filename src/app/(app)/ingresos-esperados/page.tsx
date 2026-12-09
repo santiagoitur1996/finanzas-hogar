@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireHousehold } from "@/lib/auth";
 import { getAccounts, getCategories } from "@/lib/db/finance";
+import { getGoals } from "@/lib/db/goals";
 import { getExpectedIncomes, getQuincena } from "@/lib/db/paycycle";
 import { ProjectionTable } from "./projection";
 import { isLiability } from "@/lib/finance/accounts";
@@ -18,7 +19,7 @@ import { ConfirmExpectedForm, EditExpectedForm, ExpectedIncomeForm } from "../qu
 export const metadata: Metadata = { title: "Ingresos esperados" };
 
 export default async function ExpectedIncomesPage() {
-  const [ctx, all, accounts, categories, q] = await Promise.all([requireHousehold(), getExpectedIncomes(), getAccounts(), getCategories(), getQuincena()]);
+  const [ctx, all, accounts, categories, q, goals] = await Promise.all([requireHousehold(), getExpectedIncomes(), getAccounts(), getCategories(), getQuincena(), getGoals()]);
   const today = todayIso();
   const mine = all.filter((e) => e.memberId === ctx.member.id);
   const months = expectedByMonth(mine);
@@ -28,6 +29,8 @@ export default async function ExpectedIncomesPage() {
   // Bonos/comisiones primero si existe esa categoría en el catálogo.
   const sortedCats = [...incomeCats].sort((a, b) => Number(/comisi|bono/i.test(b.name)) - Number(/comisi|bono/i.test(a.name))).map((c) => ({ id: c.id, name: c.name }));
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
+  const goalOptions = goals.filter((g) => !g.archived).map((g) => ({ id: g.id, name: g.name }));
+  const goalName = new Map(goals.map((g) => [g.id, g.name]));
 
   return (
     <div className="grid gap-6">
@@ -44,7 +47,7 @@ export default async function ExpectedIncomesPage() {
           <CardTitle>Nuevo ingreso esperado</CardTitle>
         </CardHeader>
         <CardContent>
-          <ExpectedIncomeForm accounts={depositAccounts} categories={sortedCats} today={today} />
+          <ExpectedIncomeForm accounts={depositAccounts} categories={sortedCats} goals={goalOptions} today={today} />
         </CardContent>
       </Card>
 
@@ -88,6 +91,7 @@ export default async function ExpectedIncomesPage() {
                             {status === "received"
                               ? `Entró el ${shortDate(e.received!.date)} · esperabas ${shortDate(e.expectedDate)}`
                               : `Llega el ${shortDate(e.expectedDate)} · ${accountName.get(e.accountId) ?? ""}`}
+                            {e.goalId && goalName.has(e.goalId) && ` · para ${goalName.get(e.goalId)}`}
                           </p>
                         </div>
                         <div className="text-right text-sm">
@@ -129,7 +133,7 @@ export default async function ExpectedIncomesPage() {
                           <details className="text-sm">
                             <summary className="cursor-pointer text-muted-foreground">Editar, no llegó o borrar</summary>
                             <div className="mt-3 grid gap-3">
-                              <EditExpectedForm id={e.id} description={e.description} amount={formatCentsInput(e.amount)} date={e.expectedDate} />
+                              <EditExpectedForm id={e.id} description={e.description} amount={formatCentsInput(e.amount)} date={e.expectedDate} goalId={e.goalId ?? ""} goals={goalOptions} />
                               <div className="flex flex-wrap gap-2">
                                 <form action={setExpectedCancelled}>
                                   <input type="hidden" name="id" value={e.id} />

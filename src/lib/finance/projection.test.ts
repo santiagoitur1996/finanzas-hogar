@@ -18,7 +18,7 @@ describe("proyección por mes", () => {
     e("dic", "2026-12-20", 1_500_000),
     e("recibida", "2026-12-10", 999_999, { received: { amount: 999_999, date: "2026-12-07" } }),
     e("cancelada", "2026-12-22", 888_888, { cancelled: true }),
-    e("ene", "2027-01-20", 1_000_000),
+    e("ene", "2027-01-20", 1_000_000, { goalId: "luna" }),
   ];
   const rows = monthlyProjection({
     today: "2026-12-08",
@@ -61,6 +61,10 @@ describe("proyección por mes", () => {
   it("meses siguientes: mes completo, dos quincenas de salidas", () => {
     expect(rows[1]).toMatchObject({ month: "2027-01", from: "2027-01-01", to: "2027-01-31", partial: false, income: 4_000_000, expected: 1_000_000, cards: 2_200_000, salidas: 1_400_000 });
     expect(rows[1].secure).toBe(4_000_000 - 300_000 - 2_200_000 - 1_400_000);
+    // La comisión de enero va a la meta: se aparta, no queda libre.
+    expect(rows[1].expectedToGoal).toBe(1_000_000);
+    expect(rows[1].withExpected).toBe(rows[1].secure);
+    expect(rows[0].expectedToGoal).toBe(0);
     expect(rows[2]).toMatchObject({ month: "2027-02", to: "2027-02-28", expected: 0, salidas: 1_400_000, cards: 150_000 });
     expect(rows[2].withExpected).toBe(rows[2].secure);
   });

@@ -91,6 +91,30 @@ describe.skipIf(!supabaseAvailable)("RLS de plan de quincena e ingresos esperado
     expect((await a.from("expected_incomes").select("transaction_id").eq("id", e!.id).single()).data!.transaction_id).toBeNull();
   });
 
+  it("con meta destino: al confirmar se aparta el monto real; deshacer quita apartado e ingreso", async () => {
+    const goal = (
+      await a
+        .from("goals")
+        .insert({ household_id: householdId, created_by: memberA, is_shared: true, name: "Luna de miel", type: "honeymoon", target_amount: 550000, start_date: "2026-12-01", deadline: "2027-09-25" })
+        .select("id")
+        .single()
+    ).data!.id as string;
+    const { data: e, error: insertError } = await expected(a, memberA, debitA, { description: "Comisión para el viaje", expected_date: "2027-03-15", goal_id: goal });
+    expect(insertError).toBeNull();
+    const { data: txnId, error } = await a.rpc("confirm_expected_income", { p_id: e!.id, p_amount: 28000, p_date: "2027-03-14", p_account: null });
+    expect(error).toBeNull();
+    const { data: row } = await a.from("expected_incomes").select("transaction_id, allocation_id").eq("id", e!.id).single();
+    expect(row!.transaction_id).toBe(txnId);
+    const { data: alloc } = await a.from("goal_allocations").select("goal_id, account_id, amount, date").eq("id", row!.allocation_id).single();
+    expect(alloc).toMatchObject({ goal_id: goal, account_id: debitA, date: "2027-03-14" });
+    expect(Number(alloc!.amount)).toBe(28000);
+    // La pareja ve el apartado de la meta compartida
+    expect((await b.from("goal_allocations").select("id").eq("id", row!.allocation_id)).data).toHaveLength(1);
+    expect((await a.rpc("undo_expected_income", { p_id: e!.id })).error).toBeNull();
+    expect((await a.from("goal_allocations").select("id").eq("goal_id", goal)).data).toEqual([]);
+    expect((await a.from("transactions").select("id").eq("id", txnId)).data).toEqual([]);
+  });
+
   it("validaciones de la confirmación y acceso anónimo", async () => {
     const { data: e } = await expected(a, memberA, debitA, { description: "Comisión febrero", expected_date: "2027-02-20" });
     expect((await a.rpc("confirm_expected_income", { p_id: e!.id, p_amount: 0, p_date: "2027-02-20", p_account: null })).error?.message).toMatch(/mayor a cero/);

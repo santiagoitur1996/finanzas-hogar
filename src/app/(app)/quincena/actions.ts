@@ -46,7 +46,7 @@ export async function savePayPlan(_: FormState, formData: FormData): Promise<For
 // Ingresos esperados (comisiones, bonos)
 // ---------------------------------------------------------------------------
 export async function createExpectedIncome(_: FormState, formData: FormData): Promise<FormState> {
-  const raw = readForm(formData, ["description", "amount", "expectedDate", "accountId", "categoryId", "months"] as const);
+  const raw = readForm(formData, ["description", "amount", "expectedDate", "accountId", "categoryId", "goalId", "months"] as const);
   const parsed = expectedIncomeSchema.safeParse({ ...raw, months: raw.months || "1" });
   if (!parsed.success) return { fieldErrors: errors(parsed.error), data: raw };
   const v = parsed.data;
@@ -57,6 +57,7 @@ export async function createExpectedIncome(_: FormState, formData: FormData): Pr
     member_id: ctx.member.id,
     account_id: v.accountId,
     category_id: v.categoryId,
+    goal_id: v.goalId,
     description: v.description,
     amount: centsToDecimalString(v.amount),
     expected_date: addMonths(v.expectedDate, i),
@@ -67,14 +68,14 @@ export async function createExpectedIncome(_: FormState, formData: FormData): Pr
 }
 
 export async function updateExpectedIncome(_: FormState, formData: FormData): Promise<FormState> {
-  const raw = readForm(formData, ["id", "description", "amount", "expectedDate"] as const);
+  const raw = readForm(formData, ["id", "description", "amount", "expectedDate", "goalId"] as const);
   const parsed = expectedIncomeEditSchema.safeParse(raw);
   if (!parsed.success) return { fieldErrors: errors(parsed.error), data: raw };
   const v = parsed.data;
   const supabase = await createClient();
   const { error } = await supabase
     .from("expected_incomes")
-    .update({ description: v.description, amount: centsToDecimalString(v.amount), expected_date: v.expectedDate })
+    .update({ description: v.description, amount: centsToDecimalString(v.amount), expected_date: v.expectedDate, goal_id: v.goalId })
     .eq("id", v.id)
     .is("transaction_id", null);
   if (error) return { message: dbErrorMessage(error), data: raw };
@@ -95,7 +96,7 @@ export async function confirmExpectedIncome(_: FormState, formData: FormData): P
     p_account: v.accountId,
   });
   if (error) return { message: dbErrorMessage(error), data: raw };
-  return ok("Registrado como recibido. Ya cuenta en tu saldo y en tu quincena.");
+  return ok("Registrado como recibido. Ya cuenta en tu saldo y, si tenía meta, quedó apartado para ella.");
 }
 
 export async function undoExpectedIncome(formData: FormData): Promise<void> {

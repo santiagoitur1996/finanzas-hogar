@@ -277,6 +277,10 @@ tope de salidas por quincena y las categorías que cuentan como "salidas" (una p
   diferencia con lo estimado se muestra. "Deshacer" borra ese ingreso y regresa a esperado. "No llegó" lo cancela.
 - Estado derivado: cancelado › recibido (tiene movimiento ligado) › esperado. Esperado con fecha pasada = "¿Ya entró?".
 - Cada quien captura y administra los suyos; la pareja los ve si puede ver la cuenta de depósito.
+- **Destino opcional (meta):** p. ej. comisiones para la luna de miel. Al confirmar, además del ingreso se crea un
+  apartado por el monto real en la cuenta de depósito (`allocation_id`); deshacer borra ambos. En la proyección se
+  restan de "con comisiones" (quedan apartadas, no libres) y la recomendación de ahorro dice cuánto deben aportar las
+  comisiones al mes cuando el ahorro fijo no alcanza (§13).
 - **Proyección por mes** (`projection.ts`, pantalla Ingresos esperados): del mes en curso (de hoy a fin de mes) hasta el
   último mes con comisiones esperadas (mínimo 3 meses, máximo 12). Por mes: ingreso seguro (nómina confirmada y
   comisiones ya recibidas) − fijos − tarjetas y MSI (estados de cuenta, ciclo abierto neto de salidas y mensualidades

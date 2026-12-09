@@ -362,6 +362,7 @@ export const expectedIncomeSchema = z.object({
   expectedDate: isoDate,
   accountId: uuid,
   categoryId: optionalUuid,
+  goalId: optionalUuid,
   /** Repetir cada mes (mismo día) para capturar varios meses de una vez. */
   months: z.coerce.number().int().min(1, "Mínimo 1.").max(12, "Máximo 12 meses."),
 });
@@ -371,6 +372,7 @@ export const expectedIncomeEditSchema = z.object({
   description: z.string().trim().min(1, "Escribe una descripción.").max(80, "Máximo 80 caracteres."),
   amount: centsField({ positive: true }),
   expectedDate: isoDate,
+  goalId: optionalUuid,
 });
 
 export const confirmExpectedSchema = z.object({

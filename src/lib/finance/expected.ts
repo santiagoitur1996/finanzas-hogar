@@ -11,6 +11,8 @@ export type ExpectedIncome = {
   amount: Cents;
   expectedDate: IsoDate;
   cancelled: boolean;
+  /** Meta destino: al confirmar, el monto real se aparta para ella. */
+  goalId?: string | null;
   /** Ingreso real ligado (monto y fecha reales); null si aún no entra. */
   received: { amount: Cents; date: IsoDate } | null;
 };

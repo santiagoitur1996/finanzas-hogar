@@ -46,8 +46,9 @@ export function ProjectionTable({ rows, hasPlan }: { rows: ProjectionMonth[]; ha
                   </dd>
                 </div>
                 <Row label="+ Comisiones esperadas" value={r.expected} />
+                {r.expectedToGoal > 0 && <Row label="− De ellas, a metas" value={r.expectedToGoal} />}
                 <div className="flex justify-between gap-2 font-semibold">
-                  <dt>Con comisiones</dt>
+                  <dt>Con comisiones (libre)</dt>
                   <dd className={r.withExpected < 0 ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}>
                     <Money cents={r.withExpected} />
                   </dd>

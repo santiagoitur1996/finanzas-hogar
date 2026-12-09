@@ -16,9 +16,12 @@
   y tarjeta **Tu quincena** en Inicio. Menú: Mi quincena e Ingresos esperados.
 - Proyección por mes en Ingresos esperados (`projection.ts`): lo seguro vs con comisiones esperadas, mes a mes,
   sin afectar Safe to Spend (pedido tras las primeras pruebas).
+- Primera quincena: cuentan también los ingresos registrados a mano en el periodo (sin doble conteo con reglas).
+- Migración `20261209000010`: ingresos esperados con meta destino; "Ya entró" aparta el monto real para la meta
+  (estrategia del usuario: $20,000/mes de ahorro fijo + comisiones para el viaje).
 
 **Verificación**
-- 283 pruebas Vitest (29 nuevas del motor, 4 de RLS, 2 de permisos). E2E h1–h7 y a11y (25 pantallas × 2 modos) en
+- 285 pruebas Vitest (30 nuevas del motor, 4 de RLS, 2 de permisos). E2E h1–h7 y a11y (25 pantallas × 2 modos) en
   verde. Migración probada en local simulando la nube (sin permisos por omisión).
 
 **Decisiones**
