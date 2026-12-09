@@ -4,7 +4,7 @@ import { currentPayPeriod, quincenaPlan, type PlanLine } from "./paycycle";
 
 const period = currentPayPeriod("2026-12-08", { first: 15, second: 31 });
 const line = (amount: number): PlanLine => ({ label: "x", date: "2026-12-10", amount });
-const plan = (o: { income: number; fixed?: number; savings?: number; limit?: number; spent?: number }) =>
+const plan = (o: { income: number; fixed?: number; savings?: number; limit?: number; spent?: number; carryover?: number }) =>
   quincenaPlan({
     period,
     incomes: o.income ? [line(o.income)] : [],
@@ -13,6 +13,7 @@ const plan = (o: { income: number; fixed?: number; savings?: number; limit?: num
     savings: o.savings ? [line(o.savings)] : [],
     discretionaryLimit: o.limit ?? 700_000,
     spent: o.spent ?? 0,
+    carryover: o.carryover ?? 0,
   });
 const goal = (o: Partial<AdviceGoal> = {}): AdviceGoal => ({
   name: "Luna de miel",
@@ -42,6 +43,26 @@ describe("recomendaciones de la quincena", () => {
     expect(a[0].level).toBe("critical");
     expect(a[0].detail).toContain("Faltan $4,000.00");
     expect(a[0].detail).toContain("aún faltan $1,000.00");
+  });
+
+  it("faltante cubierto con el saldo libre: aviso, no urgente, y lo que quedaría", () => {
+    // Ingreso 26,130; tarjetas+ahorro+fijos 75,072 → faltan 48,942; saldo libre 73,150.
+    const a = quincenaAdvice({ plan: plan({ income: 2_613_000, fixed: 6_507_200, savings: 1_000_000, carryover: 7_315_000 }), mainGoal: null, overdueExpected: [] });
+    expect(a[0]).toMatchObject({ level: "warning", title: "Esta quincena usas $48,942.00 de tu saldo" });
+    expect(a[0].detail).toContain("tu saldo libre ($73,150.00) lo cubre y con tus salidas completas te quedarían $17,208.00.");
+    expect(a.some((x) => x.level === "critical")).toBe(false);
+  });
+
+  it("ni con el saldo alcanza: urgente con lo que falta", () => {
+    const a = quincenaAdvice({ plan: plan({ income: 1_000_000, fixed: 2_000_000, carryover: 400_000 }), mainGoal: null, overdueExpected: [] });
+    expect(a[0]).toMatchObject({ level: "critical", title: "Ni con tu saldo alcanza esta quincena" });
+    expect(a[0].detail).toContain("Faltan $6,000.00");
+  });
+
+  it("el saldo libre completa el tope de salidas", () => {
+    const a = quincenaAdvice({ plan: plan({ income: 1_500_000, fixed: 1_000_000, carryover: 500_000 }), mainGoal: null, overdueExpected: [] });
+    expect(a.find((x) => x.title === "Completas tus salidas con tu saldo")!.detail).toContain("tomarías hasta $2,000.00 de tu saldo libre");
+    expect(a.some((x) => x.title.startsWith("No alcanza"))).toBe(false);
   });
 
   it("no alcanza para el tope: propone bajar salidas o ahorro", () => {

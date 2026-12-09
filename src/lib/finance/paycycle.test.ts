@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentPayPeriod, discretionarySpent, payDatesInMonth, quincenaPlan, type PlanLine } from "./paycycle";
+import { currentPayPeriod, discretionarySpent, payDatesInMonth, periodCarryover, quincenaPlan, type PlanLine } from "./paycycle";
 
 const DAYS = { first: 15, second: 31 };
 const line = (amount: number, date = "2026-12-15"): PlanLine => ({ label: "x", date, amount });
@@ -125,5 +125,39 @@ describe("gasto en salidas", () => {
 
   it("sin categorías seleccionadas no cuenta nada", () => {
     expect(discretionarySpent({ ...args([t("2026-12-01", -50_000, "rest")]), selected: [] })).toBe(0);
+  });
+});
+
+describe("saldo libre al inicio de la quincena", () => {
+  const acct = (id: string, type: string, openingBalance: number, openingDate: string, isLiquid = true) =>
+    ({ id, type, isLiquid, openingBalance, openingDate }) as Parameters<typeof periodCarryover>[0]["accounts"][number];
+
+  it("líquidas propias a la víspera, menos apartados; sin tarjetas ni inversiones", () => {
+    const c = periodCarryover({
+      accounts: [acct("deb", "checking", 5_000_000, "2026-11-01"), acct("inv", "investment", 9_000_000, "2026-11-01", false), acct("tc", "credit_card", 3_000_000, "2026-11-01", false)],
+      txns: [
+        { accountId: "deb", date: "2026-12-10", amount: -1_000_000 },
+        { accountId: "deb", date: "2026-12-15", amount: 2_000_000 }, // ya dentro del periodo: no cuenta
+      ],
+      allocations: [{ accountId: "deb", amount: 1_500_000, date: "2026-12-01" }, { accountId: "inv", amount: 500_000, date: "2026-12-01" }],
+      start: "2026-12-15",
+      today: "2026-12-16",
+    });
+    expect(c).toBe(5_000_000 - 1_000_000 - 1_500_000);
+  });
+
+  it("cuenta dada de alta dentro del periodo: aporta su saldo inicial", () => {
+    expect(periodCarryover({ accounts: [acct("ef", "cash", 1_750_000, "2026-12-08")], txns: [], allocations: [], start: "2026-11-30", today: "2026-12-09" })).toBe(1_750_000);
+  });
+
+  it("el plan usa el saldo para cubrir faltantes y completar salidas, sin contarlo como ingreso", () => {
+    const period = currentPayPeriod("2026-12-16", DAYS);
+    const p = quincenaPlan({ period, incomes: [line(2_613_000)], fixed: [], cards: [line(6_507_200)], savings: [line(1_000_000)], discretionaryLimit: 700_000, spent: 0, carryover: 7_315_000 });
+    expect(p.income).toBe(2_613_000);
+    expect(p.available).toBe(-4_894_200);
+    expect(p.funds).toBe(2_420_800);
+    expect(p.discretionaryBudget).toBe(700_000);
+    expect(p.balanceAfter).toBe(1_720_800);
+    expect(p.margin).toBe(-5_594_200);
   });
 });

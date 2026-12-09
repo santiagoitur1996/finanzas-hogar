@@ -6,6 +6,7 @@
  * → margen. Todo lo que vence dentro del periodo se paga con ese ingreso.
  */
 import { addDays, addMonths, compareDates, daysBetween, daysInMonth, parseIsoDate, toIsoDate, type IsoDate } from "./dates";
+import { accountBalance, isLiability, type AccountInput, type TxnInput } from "./accounts";
 import { sum, type Cents } from "./money";
 
 export type PayDays = { first: number; second: number };
@@ -66,7 +67,13 @@ export type QuincenaPlan = {
   /** Ingreso − fijos − tarjetas − ahorro: lo que queda para salidas y margen (negativo = faltante). */
   available: Cents;
   discretionaryLimit: Cents;
-  /** Presupuesto real de salidas: el tope, acotado a lo disponible. */
+  /** Saldo libre al inicio del periodo (líquido propio − apartados): cubre faltantes, no se cuenta como ingreso. */
+  carryover: Cents;
+  /** available + carryover: con lo que realmente cuentas para salidas en el periodo. */
+  funds: Cents;
+  /** Lo que quedaría de saldo libre al terminar el periodo gastando el tope completo (funds − tope). */
+  balanceAfter: Cents;
+  /** Presupuesto real de salidas: el tope, acotado a lo disponible (incluido el saldo libre). */
   discretionaryBudget: Cents;
   /** available − tope. Negativo: la quincena no alcanza para el tope de salidas. */
   margin: Cents;
@@ -90,14 +97,18 @@ export function quincenaPlan(args: {
   savings: readonly PlanLine[];
   discretionaryLimit: Cents;
   spent: Cents;
+  /** Saldo libre al inicio del periodo (ver periodCarryover). */
+  carryover?: Cents;
 }): QuincenaPlan {
   const { period, discretionaryLimit, spent } = args;
+  const carryover = Math.max(0, args.carryover ?? 0);
   const income = sum(args.incomes.map((l) => l.amount));
   const fixed = sum(args.fixed.map((l) => l.amount));
   const cards = sum(args.cards.map((l) => l.amount));
   const savings = sum(args.savings.map((l) => l.amount));
   const available = income - fixed - cards - savings;
-  const discretionaryBudget = Math.max(0, Math.min(discretionaryLimit, available));
+  const funds = available + carryover;
+  const discretionaryBudget = Math.max(0, Math.min(discretionaryLimit, funds));
   const remaining = discretionaryBudget - spent;
   const usedBp = discretionaryBudget > 0 ? Math.round((spent * 10_000) / discretionaryBudget) : null;
   const expectedByToday = Math.round((discretionaryBudget * period.elapsedDays) / period.totalDays);
@@ -116,6 +127,9 @@ export function quincenaPlan(args: {
     cards,
     savings,
     available,
+    carryover,
+    funds,
+    balanceAfter: funds - discretionaryLimit,
     discretionaryLimit,
     discretionaryBudget,
     margin: available - discretionaryLimit,
@@ -153,4 +167,24 @@ export function discretionarySpent(args: {
       .map((t) => t.amount),
   );
   return Math.max(0, -flow);
+}
+
+/**
+ * Saldo libre con el que arranca el periodo: cuentas líquidas propias (no pasivos) a la víspera del inicio, menos lo
+ * apartado en ellas (metas y fondo de emergencia). Una cuenta dada de alta dentro del periodo aporta su saldo inicial:
+ * ese dinero ya estaba disponible y el plan no lo cuenta como ingreso (las ocurrencias anteriores al alta se excluyen).
+ */
+export function periodCarryover(args: {
+  accounts: readonly AccountInput[];
+  txns: readonly TxnInput[];
+  allocations: readonly { accountId: string; amount: Cents; date: IsoDate }[];
+  start: IsoDate;
+  today: IsoDate;
+}): Cents {
+  const eve = addDays(args.start, -1);
+  const liquid = args.accounts.filter((a) => a.isLiquid && !isLiability(a.type) && !a.archived);
+  const ids = new Set(liquid.map((a) => a.id));
+  const balance = sum(liquid.map((a) => (compareDates(a.openingDate, eve) > 0 ? a.openingBalance : accountBalance(a, args.txns, eve))));
+  const allocated = sum(args.allocations.filter((x) => ids.has(x.accountId) && compareDates(x.date, args.today) <= 0).map((x) => x.amount));
+  return Math.max(0, balance - allocated);
 }

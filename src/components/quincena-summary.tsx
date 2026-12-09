@@ -92,6 +92,32 @@ export function QuincenaBuckets({ plan }: { plan: QuincenaPlan }) {
           <Money cents={plan.available} />
         </dd>
       </div>
+      {plan.available < plan.discretionaryLimit && plan.carryover > 0 && (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <dt className="text-muted-foreground">
+              <span className="mr-1.5 inline-block w-3 text-center" aria-hidden>
+                +
+              </span>
+              Saldo libre al inicio de la quincena
+            </dt>
+            <dd>
+              <Money cents={plan.carryover} />
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-2 font-medium">
+            <dt>
+              <span className="mr-1.5 inline-block w-3 text-center" aria-hidden>
+                =
+              </span>
+              Contando tu saldo
+            </dt>
+            <dd className={plan.funds < 0 ? "text-red-700 dark:text-red-400" : undefined}>
+              <Money cents={plan.funds} />
+            </dd>
+          </div>
+        </>
+      )}
       <div className="flex items-center justify-between gap-2">
         <dt className="text-muted-foreground">
           <span className="mr-1.5 inline-block w-3 text-center" aria-hidden>
@@ -108,10 +134,10 @@ export function QuincenaBuckets({ plan }: { plan: QuincenaPlan }) {
           <span className="mr-1.5 inline-block w-3 text-center" aria-hidden>
             =
           </span>
-          {plan.margin >= 0 ? "Margen (te sobra)" : "Faltante para tu tope"}
+          {plan.margin >= 0 ? "Margen (te sobra)" : plan.carryover > 0 && plan.balanceAfter >= 0 ? "Saldo libre que te quedaría" : "Faltante para tu tope"}
         </dt>
-        <dd className={plan.margin < 0 ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}>
-          <Money cents={plan.margin} />
+        <dd className={(plan.margin >= 0 ? plan.margin : plan.balanceAfter) < 0 ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}>
+          <Money cents={plan.margin >= 0 ? plan.margin : plan.carryover > 0 ? plan.balanceAfter : plan.margin} />
         </dd>
       </div>
     </dl>

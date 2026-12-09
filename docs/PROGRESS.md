@@ -19,9 +19,11 @@
 - Primera quincena: cuentan también los ingresos registrados a mano en el periodo (sin doble conteo con reglas).
 - Migración `20261209000010`: ingresos esperados con meta destino; "Ya entró" aparta el monto real para la meta
   (estrategia del usuario: $20,000/mes de ahorro fijo + comisiones para el viaje).
+- El plan considera el saldo libre al inicio de la quincena: un faltante cubierto con saldo ya no es urgente
+  (pagos de tarjeta acumulados antes de usar la app).
 
 **Verificación**
-- 285 pruebas Vitest (30 nuevas del motor, 4 de RLS, 2 de permisos). E2E h1–h7 y a11y (25 pantallas × 2 modos) en
+- 292 pruebas Vitest (37 nuevas del motor, 4 de RLS, 2 de permisos). E2E h1–h7 y a11y (25 pantallas × 2 modos) en
   verde. Migración probada en local simulando la nube (sin permisos por omisión).
 
 **Decisiones**

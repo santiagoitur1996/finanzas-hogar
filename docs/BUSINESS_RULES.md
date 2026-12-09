@@ -261,8 +261,13 @@ tope de salidas por quincena y las categorías que cuentan como "salidas" (una p
     estimación, incluye MSI); si un pago está vencido, su saldo pendiente. Las **salidas cargadas a la tarjeta desde
     que existe el plan** se descuentan de ese pago: ya salieron del tope en su quincena (sin doble conteo).
   - *Ahorro fijo:* ocurrencias en el periodo de los planes de aportación del miembro (`goal_contribution_plans`).
-- `disponible = ingreso − fijos − tarjetas − ahorro`; `presupuesto de salidas = max(0, min(tope, disponible))`;
-  `margen = disponible − tope` (negativo: la quincena no alcanza para el tope).
+- `disponible = ingreso − fijos − tarjetas − ahorro`; `margen = disponible − tope` (negativo: el ingreso de la
+  quincena no alcanza para el tope).
+- **Saldo libre al inicio** (`periodCarryover`): cuentas líquidas propias a la víspera del periodo (una cuenta dada de
+  alta dentro del periodo aporta su saldo inicial) − apartados en ellas. No es ingreso: solo cubre faltantes.
+  `con saldo = disponible + saldo libre`; `presupuesto de salidas = max(0, min(tope, con saldo))`;
+  `saldo que quedaría = con saldo − tope`. Las ocurrencias de reglas anteriores al alta de la cuenta no se cuentan
+  (ya están en el saldo inicial).
 - **Salidas gastadas:** gastos del miembro (cualquier cuenta) en el periodo con categoría seleccionada; los reembolsos
   restan; nunca negativo.
 - **Estado:** sin ingreso · excedido (gastado > presupuesto) · atención (≥ 80 % usado, o 15 % arriba del ritmo parejo
@@ -293,8 +298,10 @@ tope de salidas por quincena y las categorías que cuentan como "salidas" (una p
 
 Reglas deterministas del motor (`advice.ts`), con montos concretos; sugieren, nunca mueven dinero:
 - Sin plan → armarlo. Sin ingreso confirmado → registrar la nómina como regla quincenal.
-- Disponible < 0 → urgente: cuánto falta y si pausar el ahorro de la quincena lo cubre.
-- Margen < 0 → bajar salidas a lo disponible o apartar |margen| menos de ahorro.
+- Disponible < 0 pero el saldo libre lo cubre → aviso: cuánto se usa del saldo y cuánto quedaría (o bajar salidas).
+- Ni con el saldo libre alcanza → urgente: cuánto falta y si pausar el ahorro de la quincena lo cubre.
+- Margen < 0: si el saldo libre completa el tope → aviso informativo; si no → bajar salidas a lo que hay o apartar
+  menos ahorro.
 - Salidas: excedido (cuánto), atención (restante y diario) o en plan (restante y diario).
 - Margen > 0 → a la meta principal si va en riesgo medio/alto; si no, al colchón o a adelantar un MSI.
 - Ahorro para la meta principal (entre los dos) vs `ceil(requerido mensual / 2)` por quincena: sin plan o insuficiente

@@ -7,13 +7,13 @@ import { quincenaAdvice } from "@/lib/finance/advice";
 import { addDays, addMonths, compareDates, todayIso, type IsoDate } from "@/lib/finance/dates";
 import { overdueExpected, pendingBetween, type ExpectedIncome } from "@/lib/finance/expected";
 import { parseCents, sum, type Cents } from "@/lib/finance/money";
-import { currentPayPeriod, discretionarySpent, quincenaPlan, type PayDays, type PlanLine } from "@/lib/finance/paycycle";
+import { currentPayPeriod, discretionarySpent, periodCarryover, quincenaPlan, type PayDays, type PlanLine } from "@/lib/finance/paycycle";
 import { monthlyProjection, projectionMonths, type FlowLine } from "@/lib/finance/projection";
 import { occurrences } from "@/lib/finance/recurrence";
 import { getCardViews } from "./cards";
 import { goalHref } from "./dashboard";
 import { getAccounts, getAllTransactions, getCategories, getRecurring } from "./finance";
-import { getContributionPlans, getGoalViews } from "./goals";
+import { getAllocations, getContributionPlans, getGoalViews } from "./goals";
 
 export type PayPlan = {
   id: string;
@@ -86,7 +86,7 @@ const DEFAULT_DAYS: PayDays = { first: 15, second: 31 };
  */
 export const getQuincena = cache(async () => {
   const ctx = await requireHousehold();
-  const [plans, expected, accounts, txns, categories, rules, cards, contributions, goalViews] = await Promise.all([
+  const [plans, expected, accounts, txns, categories, rules, cards, contributions, goalViews, allocations] = await Promise.all([
     getPayPlans(),
     getExpectedIncomes(),
     getAccounts(),
@@ -96,6 +96,7 @@ export const getQuincena = cache(async () => {
     getCardViews(),
     getContributionPlans(),
     getGoalViews(),
+    getAllocations(),
   ]);
   const today = todayIso();
   const me = ctx.member.id;
@@ -108,6 +109,9 @@ export const getQuincena = cache(async () => {
   const cashIds = new Set(mine.filter((a) => !isLiability(a.type)).map((a) => a.id));
   const liquidIds = new Set(mine.filter((a) => a.isLiquid && !isLiability(a.type)).map((a) => a.id));
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
+  // Ocurrencias anteriores al alta de la cuenta ya están incluidas en su saldo inicial.
+  const opening = new Map(accounts.map((a) => [a.id, a.openingDate]));
+  const afterOpening = (accountId: string, date: IsoDate) => compareDates(date, opening.get(accountId) ?? date) >= 0;
 
   // Ingreso: reglas confirmadas (nómina) + comisiones esperadas que ya entraron + otros ingresos registrados en el
   // periodo (p. ej. la primera quincena, antes de que empiece la regla). Sin doble conteo: se omiten los ingresos
@@ -115,7 +119,7 @@ export const getQuincena = cache(async () => {
   const myExpected = expected.filter((e) => e.memberId === me);
   const ruleIncome = rules
     .filter((r) => r.active && r.type === "income" && r.certainty === "confirmed" && liquidIds.has(r.accountId))
-    .flatMap((r) => occurrences(r, start, end).map((o) => ({ label: r.description, date: o.date, amount: o.amount, key: `${r.accountId}|${o.date}|${o.amount}` })));
+    .flatMap((r) => occurrences(r, start, end).filter((o) => afterOpening(r.accountId, o.date)).map((o) => ({ label: r.description, date: o.date, amount: o.amount, key: `${r.accountId}|${o.date}|${o.amount}` })));
   const ruleKeys = new Set(ruleIncome.map((l) => l.key));
   const expectedTxns = new Set(myExpected.map((e) => e.transactionId).filter((id): id is string => id !== null));
   const otherIncome: PlanLine[] = txns
@@ -133,7 +137,7 @@ export const getQuincena = cache(async () => {
   // Fijos: reglas de gasto de mis cuentas de efectivo (los cargos a tarjeta llegan en el pago de la tarjeta).
   const fixed: PlanLine[] = rules
     .filter((r) => r.active && r.type === "expense" && cashIds.has(r.accountId))
-    .flatMap((r) => occurrences(r, start, end).map((o) => ({ label: r.description, date: o.date, amount: o.amount })));
+    .flatMap((r) => occurrences(r, start, end).filter((o) => afterOpening(r.accountId, o.date)).map((o) => ({ label: r.description, date: o.date, amount: o.amount })));
 
   // Salidas del periodo y salidas por tarjeta (para no contarlas dos veces en el pago de la tarjeta).
   const selected = payPlan?.categoryIds ?? [];
@@ -177,8 +181,10 @@ export const getQuincena = cache(async () => {
     .filter((p) => p.active && p.memberId === me && activeGoals.has(p.goalId))
     .flatMap((p) => occurrences(asRule(p), start, end).map((o) => ({ label: `Apartar para ${activeGoals.get(p.goalId)!.goal.name}`, date: o.date, amount: o.amount })));
 
+  // Saldo libre al inicio del periodo: cubre faltantes (no es ingreso).
+  const carryover = periodCarryover({ accounts: mine, txns, allocations, start, today });
   const plan = payPlan
-    ? quincenaPlan({ period, incomes, fixed, cards: cardLines, savings, discretionaryLimit: payPlan.discretionaryLimit, spent })
+    ? quincenaPlan({ period, incomes, fixed, cards: cardLines, savings, discretionaryLimit: payPlan.discretionaryLimit, spent, carryover })
     : null;
 
   // Meta principal y lo que se aparta para ella en el periodo (entre los dos).

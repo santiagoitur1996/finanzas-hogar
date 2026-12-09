@@ -58,21 +58,42 @@ export function quincenaAdvice(input: {
       href: "/movimientos/recurrentes/nueva",
     });
   } else {
-    const { available, discretionaryLimit, margin } = plan;
-    if (available < 0) {
+    const { available, discretionaryLimit, margin, carryover, funds, balanceAfter } = plan;
+    if (available < 0 && funds >= 0) {
+      // El ingreso de la quincena no alcanza, pero el saldo libre sí.
+      out.push({
+        level: "warning",
+        title: `Esta quincena usas ${fmt(-available)} de tu saldo`,
+        detail:
+          `Tus pagos y ahorro superan el ingreso de la quincena; tu saldo libre (${fmt(carryover)}) lo cubre` +
+          (balanceAfter >= 0
+            ? ` y con tus salidas completas te quedarían ${fmt(balanceAfter)}.`
+            : `, pero no alcanza para todo tu tope: baja tus salidas a ${fmt(funds)}.`),
+        href: "/quincena",
+      });
+    } else if (available < 0) {
+      const short = -funds;
       out.push({
         level: "critical",
-        title: "Tu quincena no cubre tus compromisos",
+        title: carryover > 0 ? "Ni con tu saldo alcanza esta quincena" : "Tu quincena no cubre tus compromisos",
         detail:
-          `Faltan ${fmt(-available)} para fijos, tarjetas y ahorro, antes de cualquier salida.` +
-          (plan.savings > 0 ? ` Si pausas el ahorro de esta quincena (${fmt(plan.savings)}) ${plan.savings >= -available ? "se cubre" : `aún faltan ${fmt(-available - plan.savings)}`}.` : ""),
+          `Faltan ${fmt(short)} para fijos, tarjetas y ahorro, antes de cualquier salida` +
+          (carryover > 0 ? `, aun usando tu saldo libre (${fmt(carryover)}).` : ".") +
+          (plan.savings > 0 ? ` Si pausas el ahorro de esta quincena (${fmt(plan.savings)}) ${plan.savings >= short ? "se cubre" : `aún faltan ${fmt(short - plan.savings)}`}.` : ""),
+        href: "/quincena",
+      });
+    } else if (margin < 0 && balanceAfter >= 0) {
+      out.push({
+        level: "info",
+        title: "Completas tus salidas con tu saldo",
+        detail: `Tu ingreso deja ${fmt(available)} para salidas; para tu tope de ${fmt(discretionaryLimit)} tomarías hasta ${fmt(-margin)} de tu saldo libre.`,
         href: "/quincena",
       });
     } else if (margin < 0) {
       out.push({
         level: "warning",
         title: `No alcanza para ${fmt(discretionaryLimit)} de salidas`,
-        detail: `Después de fijos, tarjetas y ahorro te quedan ${fmt(available)}. Baja tus salidas a ${fmt(available)} esta quincena${plan.savings > 0 ? ` o aparta ${fmt(-margin)} menos de ahorro` : ""}.`,
+        detail: `Después de fijos, tarjetas y ahorro te quedan ${fmt(funds)}${carryover > 0 ? " contando tu saldo libre" : ""}. Baja tus salidas a ${fmt(funds)} esta quincena${plan.savings > 0 ? ` o aparta ${fmt(-balanceAfter)} menos de ahorro` : ""}.`,
         href: "/quincena",
       });
     }
