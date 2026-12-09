@@ -108,15 +108,25 @@ export const getQuincena = cache(async () => {
   const liquidIds = new Set(mine.filter((a) => a.isLiquid && !isLiability(a.type)).map((a) => a.id));
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
 
-  // Ingreso: reglas confirmadas (nómina) + comisiones esperadas que ya entraron en el periodo.
+  // Ingreso: reglas confirmadas (nómina) + comisiones esperadas que ya entraron + otros ingresos registrados en el
+  // periodo (p. ej. la primera quincena, antes de que empiece la regla). Sin doble conteo: se omiten los ingresos
+  // ligados a una regla o a un esperado, y los que coinciden en cuenta, fecha y monto con una ocurrencia de regla.
   const myExpected = expected.filter((e) => e.memberId === me);
+  const ruleIncome = rules
+    .filter((r) => r.active && r.type === "income" && r.certainty === "confirmed" && liquidIds.has(r.accountId))
+    .flatMap((r) => occurrences(r, start, end).map((o) => ({ label: r.description, date: o.date, amount: o.amount, key: `${r.accountId}|${o.date}|${o.amount}` })));
+  const ruleKeys = new Set(ruleIncome.map((l) => l.key));
+  const expectedTxns = new Set(myExpected.map((e) => e.transactionId).filter((id): id is string => id !== null));
+  const otherIncome: PlanLine[] = txns
+    .filter((t) => t.type === "income" && liquidIds.has(t.accountId) && inPeriod(t.date))
+    .filter((t) => !t.recurringRuleId && !expectedTxns.has(t.id) && !ruleKeys.has(`${t.accountId}|${t.date}|${t.amount}`))
+    .map((t) => ({ label: t.description || t.merchant || "Ingreso registrado", date: t.date, amount: t.amount }));
   const incomes: PlanLine[] = [
-    ...rules
-      .filter((r) => r.active && r.type === "income" && r.certainty === "confirmed" && liquidIds.has(r.accountId))
-      .flatMap((r) => occurrences(r, start, end).map((o) => ({ label: r.description, date: o.date, amount: o.amount }))),
+    ...ruleIncome.map(({ label, date, amount }) => ({ label, date, amount })),
     ...myExpected
       .filter((e) => !e.cancelled && e.received && inPeriod(e.received.date))
       .map((e) => ({ label: e.description, date: e.received!.date, amount: e.received!.amount })),
+    ...otherIncome,
   ];
 
   // Fijos: reglas de gasto de mis cuentas de efectivo (los cargos a tarjeta llegan en el pago de la tarjeta).

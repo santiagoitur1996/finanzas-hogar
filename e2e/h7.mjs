@@ -155,6 +155,18 @@ await a.goto(`${BASE}/inicio`);
 await expectText("Tu quincena", "Ver plan", "Salidas: $1,200.00 de $7,000.00");
 log("tarjeta en Inicio");
 
+// Ingreso registrado a mano (sin regla) cuenta en la quincena.
+await a.goto(`${BASE}/movimientos/nuevo`);
+await a.getByText("Ingreso", { exact: true }).click();
+await a.fill("#amount", "1000");
+await a.getByRole("radio", { name: "Ingresos extra" }).click();
+await a.selectOption("#accountId", { label: "Nómina" });
+await a.getByRole("button", { name: "Guardar", exact: true }).click();
+await a.waitForURL(/movimientos\?guardado=1/);
+await a.goto(`${BASE}/quincena`);
+await expectText("Ingreso registrado", "$21,000.00");
+log("ingreso registrado a mano cuenta en la quincena");
+
 await browser.close();
 if (errors.length) throw new Error(`Errores en página: ${errors.join("\n")}`);
 console.log("H7 OK");

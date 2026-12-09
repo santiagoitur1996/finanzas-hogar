@@ -251,7 +251,10 @@ tope de salidas por quincena y las categorías que cuentan como "salidas" (una p
 - **Reparto del ingreso del periodo, en orden:** gastos fijos → pagos de tarjeta y MSI → ahorro fijo → salidas (tope)
   → margen. Todo lo que vence dentro del periodo se paga con ese ingreso.
   - *Ingreso:* ocurrencias de reglas de ingreso **confirmadas** en cuentas líquidas propias + ingresos esperados ya
-    recibidos (con su monto y fecha reales). Los esperados pendientes no cuentan (§12).
+    recibidos (con su monto y fecha reales) + otros ingresos registrados en el periodo en esas cuentas (p. ej. la
+    primera quincena, antes de que empiece la regla). Sin doble conteo: se omiten los ligados a una regla o a un
+    esperado y los que coinciden en cuenta, fecha y monto con una ocurrencia de regla. Los esperados pendientes no
+    cuentan (§12).
   - *Fijos:* reglas de gasto de cuentas propias de efectivo. Los cargos fijos a tarjeta no se cuentan aquí: llegan en
     el pago de la tarjeta (sin doble conteo).
   - *Tarjetas:* pago para no generar intereses de las tarjetas propias que vence en el periodo (estado de cuenta o
