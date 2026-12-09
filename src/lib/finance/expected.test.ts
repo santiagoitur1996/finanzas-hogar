@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectedByMonth, expectedStatus, overdueExpected, pendingBetween, type ExpectedIncome } from "./expected";
+import { expectedByMonth, expectedStatus, incomingUntil, overdueExpected, pendingBetween, type ExpectedIncome } from "./expected";
 
 const e = (id: string, expectedDate: string, amount: number, extra: Partial<ExpectedIncome> = {}): ExpectedIncome => ({
   id,
@@ -44,5 +44,22 @@ describe("ingresos esperados", () => {
     expect(pendingBetween(items, "2026-12-01", "2026-12-20")).toBe(1_800_000);
     expect(pendingBetween(items, "2026-12-02", "2026-12-19")).toBe(0);
     expect(pendingBetween(items, "2026-12-01", "2027-12-31")).toBe(3_800_000);
+  });
+});
+
+describe("por llegar", () => {
+  it("pendientes hasta la fecha (con vencidos), separados en libre y para metas", () => {
+    const list = [
+      e("aguinaldo", "2026-12-15", 2_613_000),
+      e("comision", "2026-12-15", 2_700_000, { goalId: "luna" }),
+      e("vencida", "2026-12-01", 100_000),
+      e("enero", "2027-01-15", 3_400_000),
+      e("recibida", "2026-12-10", 50_000, { received: { amount: 50_000, date: "2026-12-10" } }),
+      e("cancelada", "2026-12-12", 70_000, { cancelled: true }),
+    ];
+    const r = incomingUntil(list, "2026-12-30");
+    expect(r.items.map((i) => i.id)).toEqual(["vencida", "aguinaldo", "comision"]);
+    expect(r.free).toBe(2_713_000);
+    expect(r.toGoal).toBe(2_700_000);
   });
 });

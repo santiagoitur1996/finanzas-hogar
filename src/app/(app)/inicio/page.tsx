@@ -59,6 +59,18 @@ export default async function HomePage({ searchParams }: PageProps<"/inicio">) {
           ) : (
             <p className="text-sm text-muted-foreground">Define tu tope de salidas y tu ahorro fijo para saber cada quincena cuánto puedes gastar.</p>
           )}
+          {q.incoming.current.items.length + q.incoming.next.items.length > 0 && (
+            <Link href="/quincena" className="text-sm text-muted-foreground hover:underline">
+              Por llegar (aún no sumado):{" "}
+              <Money cents={q.incoming.current.free + q.incoming.next.free} className="font-medium text-foreground" /> libres
+              {q.incoming.current.toGoal + q.incoming.next.toGoal > 0 && (
+                <>
+                  {" · "}
+                  <Money cents={q.incoming.current.toGoal + q.incoming.next.toGoal} className="font-medium text-foreground" /> para metas
+                </>
+              )}
+            </Link>
+          )}
           {q.advice.filter((a) => a.level !== "good").slice(0, 2).map((a) => (
             <Link key={a.title} href={a.href ?? "/quincena"} className="rounded-xl bg-muted/50 px-3 py-2 text-sm hover:bg-muted">
               <span className="font-medium">{a.title}</span>

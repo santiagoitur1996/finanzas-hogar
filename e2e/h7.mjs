@@ -110,7 +110,7 @@ await a.getByText("2 ingresos esperados guardados (uno por mes).").waitFor();
 await a.goto(`${BASE}/ingresos-esperados`);
 await expectText("¿Ya entró?", "Por llegar $15,000.00", "Proyección por mes", "Te quedaría (seguro)", "Con comisiones");
 await a.goto(`${BASE}/quincena`);
-await expectText("¿Ya entró Comisión e2e?");
+await expectText("¿Ya entró Comisión e2e?", "Por llegar", "Esta quincena", "no están sumados", "Si entra todo, te quedarían libres $25,000.00 (hoy $10,000.00)");
 // Una comisión esperada no cuenta todavía.
 await expectText("$20,000.00");
 log("comisiones capturadas (no cuentan aún)");

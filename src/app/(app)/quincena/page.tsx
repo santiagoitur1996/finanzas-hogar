@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertList } from "@/components/alert-list";
+import { IncomingBox } from "@/components/incoming-box";
 import { Money } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
 import { periodLabel, QuincenaBuckets, SalidasMeter } from "@/components/quincena-summary";
@@ -92,6 +93,8 @@ export default async function QuincenaPage() {
         </>
       )}
 
+      <IncomingBox current={q.incoming.current} next={q.incoming.next} freeNow={plan ? (plan.margin >= 0 ? plan.margin : plan.balanceAfter) : null} />
+
       {q.advice.length > 0 && (
         <section className="grid gap-2" aria-labelledby="advice-title">
           <h2 id="advice-title" className="text-sm font-medium text-muted-foreground">
@@ -113,15 +116,6 @@ export default async function QuincenaPage() {
               lines={lines.incomes}
               empty="Sin nómina en esta quincena. Agrégala como regla recurrente quincenal (Confirmado) en una cuenta de débito."
             />
-            {q.expectedPending > 0 && (
-              <p className="text-sm text-muted-foreground">
-                Además esperas <Money cents={q.expectedPending} /> en comisiones esta quincena. No cuentan hasta que las marques como recibidas en{" "}
-                <Link href="/ingresos-esperados" className="underline">
-                  Ingresos esperados
-                </Link>
-                .
-              </p>
-            )}
             <Lines title="Gastos fijos" lines={lines.fixed} empty="Sin gastos fijos de tus cuentas de débito en esta quincena." />
             <Lines title="Pagos de tarjeta y MSI" lines={lines.cards} empty="No vence ningún pago de tus tarjetas en esta quincena." />
             {q.cardSalidasDeducted > 0 && (

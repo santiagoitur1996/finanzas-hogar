@@ -21,9 +21,11 @@
   (estrategia del usuario: $20,000/mes de ahorro fijo + comisiones para el viaje).
 - El plan considera el saldo libre al inicio de la quincena: un faltante cubierto con saldo ya no es urgente
   (pagos de tarjeta acumulados antes de usar la app).
+- Recuadro **Por llegar** en Mi quincena (esta quincena y la siguiente): comisiones, aguinaldo y bonos aún no
+  sumados, si son libres o van a una meta, y cuánto quedaría libre si entran; resumen en Inicio.
 
 **Verificación**
-- 292 pruebas Vitest (37 nuevas del motor, 4 de RLS, 2 de permisos). E2E h1–h7 y a11y (25 pantallas × 2 modos) en
+- 293 pruebas Vitest (38 nuevas del motor, 4 de RLS, 2 de permisos). E2E h1–h7 y a11y (25 pantallas × 2 modos) en
   verde. Migración probada en local simulando la nube (sin permisos por omisión).
 
 **Decisiones**

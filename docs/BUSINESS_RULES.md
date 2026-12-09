@@ -281,6 +281,9 @@ tope de salidas por quincena y las categorías que cuentan como "salidas" (una p
 - "Ya entró" (`confirm_expected_income`) crea el ingreso real con el monto, fecha y cuenta reales, y lo liga; la
   diferencia con lo estimado se muestra. "Deshacer" borra ese ingreso y regresa a esperado. "No llegó" lo cancela.
 - Estado derivado: cancelado › recibido (tiene movimiento ligado) › esperado. Esperado con fecha pasada = "¿Ya entró?".
+- **Por llegar** (Mi quincena): esperados pendientes de esta quincena (incluye vencidos) y de la siguiente, separados
+  en libres y para metas. "Si entra todo, te quedarían libres" = lo libre de hoy (margen, o saldo que quedaría si se
+  usa saldo) + los libres de esta quincena.
 - Cada quien captura y administra los suyos; la pareja los ve si puede ver la cuenta de depósito.
 - **Destino opcional (meta):** p. ej. comisiones para la luna de miel. Al confirmar, además del ingreso se crea un
   apartado por el monto real en la cuenta de depósito (`allocation_id`); deshacer borra ambos. En la proyección se

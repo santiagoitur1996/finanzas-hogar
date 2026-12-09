@@ -72,3 +72,24 @@ export function pendingBetween(items: readonly ExpectedIncome[], from: IsoDate, 
       .map((e) => e.amount),
   );
 }
+
+export type Incoming<T extends ExpectedIncome = ExpectedIncome> = {
+  /** Esperados pendientes con fecha hasta `to` (incluye los vencidos), en orden. */
+  items: T[];
+  /** Los que son dinero libre (sin meta destino). */
+  free: Cents;
+  /** Los que se apartan para una meta al entrar. */
+  toGoal: Cents;
+};
+
+/** "Por llegar" de un periodo: lo esperado aún no recibido con fecha ≤ `to`, separado en libre y para metas. */
+export function incomingUntil<T extends ExpectedIncome>(items: readonly T[], to: IsoDate): Incoming<T> {
+  const list = items
+    .filter((e) => expectedStatus(e) === "expected" && compareDates(e.expectedDate, to) <= 0)
+    .sort((a, b) => compareDates(a.expectedDate, b.expectedDate));
+  return {
+    items: list,
+    free: sum(list.filter((e) => !e.goalId).map((e) => e.amount)),
+    toGoal: sum(list.filter((e) => e.goalId).map((e) => e.amount)),
+  };
+}

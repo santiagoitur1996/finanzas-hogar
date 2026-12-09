@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isLiability } from "@/lib/finance/accounts";
 import { quincenaAdvice } from "@/lib/finance/advice";
 import { addDays, addMonths, compareDates, todayIso, type IsoDate } from "@/lib/finance/dates";
-import { overdueExpected, pendingBetween, type ExpectedIncome } from "@/lib/finance/expected";
+import { incomingUntil, overdueExpected, pendingBetween, type ExpectedIncome } from "@/lib/finance/expected";
 import { parseCents, sum, type Cents } from "@/lib/finance/money";
 import { currentPayPeriod, discretionarySpent, periodCarryover, quincenaPlan, type PayDays, type PlanLine } from "@/lib/finance/paycycle";
 import { monthlyProjection, projectionMonths, type FlowLine } from "@/lib/finance/projection";
@@ -243,6 +243,17 @@ export const getQuincena = cache(async () => {
     currentRemaining: plan ? plan.remaining : 0,
   });
 
+  // Por llegar en esta quincena (comisiones, aguinaldo): no cuentan hasta "Ya entró".
+  const withGoal = <T extends { items: StoredExpected[] }>(x: T) => ({
+    ...x,
+    items: x.items.map((e) => ({ ...e, goalName: e.goalId ? (activeGoals.get(e.goalId)?.goal.name ?? null) : null })),
+  });
+  const nextPeriod = currentPayPeriod(period.nextPay, payPlan?.payDays ?? DEFAULT_DAYS);
+  const incoming = {
+    current: withGoal(incomingUntil(myExpected, end)),
+    next: { ...withGoal(incomingUntil(myExpected.filter((e) => compareDates(e.expectedDate, end) > 0), nextPeriod.end)), start: nextPeriod.start, end: nextPeriod.end },
+  };
+
   const overdue = overdueExpected(myExpected, today);
   const nextIncomeDate =
     rules
@@ -262,6 +273,7 @@ export const getQuincena = cache(async () => {
     advice,
     mainGoal,
     projection,
+    incoming,
     /** Comisiones aún esperadas dentro del periodo: no cuentan hasta que entren. */
     expectedPending: pendingBetween(myExpected, today, end),
     overdue,
