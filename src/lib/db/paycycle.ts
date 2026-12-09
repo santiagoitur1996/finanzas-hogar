@@ -238,7 +238,12 @@ export const getQuincena = cache(async () => {
   });
 
   const overdue = overdueExpected(myExpected, today);
-  const advice = quincenaAdvice({ plan, mainGoal, overdueExpected: overdue });
+  const nextIncomeDate =
+    rules
+      .filter((r) => r.active && r.type === "income" && r.certainty === "confirmed" && liquidIds.has(r.accountId))
+      .flatMap((r) => occurrences(r, addDays(end, 1), addDays(end, 45)).map((o) => o.date))
+      .sort(compareDates)[0] ?? null;
+  const advice = quincenaAdvice({ plan, mainGoal, overdueExpected: overdue, nextIncomeDate });
 
   return {
     ctx,

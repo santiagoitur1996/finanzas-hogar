@@ -30,6 +30,8 @@ export function quincenaAdvice(input: {
   plan: QuincenaPlan | null;
   mainGoal: AdviceGoal | null;
   overdueExpected: readonly { description: string; amount: Cents; expectedDate: string }[];
+  /** Siguiente ocurrencia de una regla de ingreso confirmada después de este periodo (p. ej. la nómina empieza el 15). */
+  nextIncomeDate?: string | null;
 }): Advice[] {
   const { plan, mainGoal } = input;
   const out: Advice[] = [];
@@ -39,6 +41,13 @@ export function quincenaAdvice(input: {
       level: "info",
       title: "Arma tu plan de quincena",
       detail: "Define tus días de pago y tu tope de salidas para saber cada quincena cuánto puedes gastar y cuánto apartar.",
+      href: "/quincena",
+    });
+  } else if (plan.status === "no_income" && input.nextIncomeDate) {
+    out.push({
+      level: "info",
+      title: `Tu plan arranca el ${shortDate(input.nextIncomeDate)}`,
+      detail: "Esta quincena no tiene ingresos registrados: el dinero que ya tenías está en tus saldos iniciales. Desde tu siguiente nómina verás el reparto completo.",
       href: "/quincena",
     });
   } else if (plan.status === "no_income") {

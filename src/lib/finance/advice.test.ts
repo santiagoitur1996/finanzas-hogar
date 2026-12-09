@@ -31,6 +31,12 @@ describe("recomendaciones de la quincena", () => {
     expect(a[0]).toMatchObject({ level: "warning", title: "Registra tu nómina", href: "/movimientos/recurrentes/nueva" });
   });
 
+  it("sin ingreso en la quincena pero con nómina por empezar: dice cuándo arranca", () => {
+    const a = quincenaAdvice({ plan: plan({ income: 0 }), mainGoal: null, overdueExpected: [], nextIncomeDate: "2026-12-15" });
+    expect(a[0]).toMatchObject({ level: "info", title: "Tu plan arranca el 15 dic" });
+    expect(a.some((x) => x.title === "Registra tu nómina")).toBe(false);
+  });
+
   it("faltante crítico: dice cuánto falta y si pausar el ahorro lo cubre", () => {
     const a = quincenaAdvice({ plan: plan({ income: 1_000_000, fixed: 1_100_000, savings: 300_000 }), mainGoal: null, overdueExpected: [] });
     expect(a[0].level).toBe("critical");
